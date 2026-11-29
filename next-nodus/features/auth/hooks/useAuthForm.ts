@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
+import { toFieldErrors } from "@/shared/libs/fieldErrors";
 import { AUTH_MODE, type AuthMode } from "../lib/authMode";
 import { useLogin, useRegister } from "./useAuthMutations";
 
@@ -19,11 +20,6 @@ const SCHEMAS = {
 };
 
 type FieldErrors = { email?: string; password?: string };
-
-type FieldIssue = { path: PropertyKey[]; message: string };
-
-const toFieldErrors = (issues: FieldIssue[]): FieldErrors =>
-  Object.fromEntries(issues.map((issue) => [String(issue.path[0]), issue.message]));
 
 export const useAuthForm = (mode: AuthMode) => {
   const login = useLogin();

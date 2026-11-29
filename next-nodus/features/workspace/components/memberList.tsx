@@ -29,17 +29,20 @@ const MemberRow = ({ workspaceId, member, userId, isOwner }: MemberRowProps) => 
     changeRole.mutate({ userId: member.userId, role }, { onError: toast.error });
 
   const remove = () =>
-    removeMember.mutate(member.userId, {
-      onError: toast.error,
-      onSuccess: () => {
-        if (isSelf) {
-          // Left: the workspace is no longer the user's, so "/" picks one that is.
-          router.replace(PAGE_ROUTES.home);
-        } else {
-          toast.success(`Removed ${member.email}`);
-        }
+    removeMember.mutate(
+      { userId: member.userId, isSelf },
+      {
+        onError: toast.error,
+        onSuccess: () => {
+          if (isSelf) {
+            // Left: the workspace is no longer the user's, so "/" picks one that is.
+            router.replace(PAGE_ROUTES.home);
+          } else {
+            toast.success(`Removed ${member.email}`);
+          }
+        },
       },
-    });
+    );
 
   const removeLabel = isSelf ? "Leave" : "Remove";
   const confirmTitle = isSelf ? "Leave this workspace?" : `Remove ${member.email}?`;

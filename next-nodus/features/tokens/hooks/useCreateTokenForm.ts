@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import { TOKEN_SCOPE } from "@/shared/constants";
 import { useToast } from "@/shared/hooks";
+import { toFieldErrors } from "@/shared/libs/fieldErrors";
 import type { TokenScope } from "@/shared/types";
 import { useCreateToken } from "./useTokens";
 
@@ -16,11 +17,6 @@ const tokenSchema = z.object({
 });
 
 type FieldErrors = { name?: string; password?: string };
-
-type FieldIssue = { path: PropertyKey[]; message: string };
-
-const toFieldErrors = (issues: FieldIssue[]): FieldErrors =>
-  Object.fromEntries(issues.map((issue) => [String(issue.path[0]), issue.message]));
 
 // The made token stays in `created` until the dialog closes: it is the only time it can be shown.
 // A wrong password is 403 invalid_password (not 401), so its toast does not sign the user out.
