@@ -9,8 +9,9 @@ go-nodus/
 ├── cmd/
 │   ├── api/
 │   │   ├── main.go        # đọc config, newApp, chạy tới khi nhận SIGINT/SIGTERM
-│   │   ├── app.go         # composition root: mở GORM, dựng router + http.Server, graceful shutdown
-│   │   └── modules.go     # dựng service rồi handler của từng module (DI bằng constructor)
+│   │   ├── app.go         # composition root: mở GORM, dựng router + http.Server, TRUSTED_PROXIES, graceful shutdown
+│   │   ├── modules.go     # buildModules: dựng service rồi handler của từng module (DI bằng constructor), ngưỡng rate limit
+│   │   └── jobs.go        # runEvery: job chạy định kỳ tới khi shutdown (xóa session hết hạn mỗi giờ)
 │   └── mcp/               # MCP server (stdio) — gọi HTTP API, không đụng DB
 ├── internal/
 │   ├── httpx/             # HTTP dùng chung, không chứa domain
@@ -20,7 +21,8 @@ go-nodus/
 │   │   ├── auth/          # đăng ký, đăng nhập, session, PAT; middleware Authenticate → Principal
 │   │   │   ├── handler.go, service.go               # /auth/*, /me
 │   │   │   ├── token_handler.go, token_service.go   # /tokens
-│   │   │   ├── middleware.go  # Authenticate (Origin, cookie hoặc Bearer → Principal), RequireSession
+│   │   │   ├── middleware.go  # Authenticate (Origin, cookie hoặc Bearer → Principal, chặn PAT ngoài tokenRoutes)
+│   │   │   ├── token_routes.go  # tokenRoutes: các route duy nhất nhận PAT (API docs, GET /workspaces)
 │   │   │   ├── password.go    # quy tắc mật khẩu, argon2id (PHC string), common_passwords.txt nhúng bằng go:embed
 │   │   │   └── secret.go      # sinh session token / PAT `nod_…`, băm SHA-256
 │   │   ├── workspace/     # workspace, member, và CanAccess — hàm kiểm tra quyền duy nhất của mọi route tài liệu
@@ -37,7 +39,7 @@ go-nodus/
 │   │   ├── doc/           # /docs (tạo, sửa, move, xóa gọi link.RelinkWorkspace)
 │   │   ├── link/          # wiki-link: backlink, autocomplete, headings, RelinkWorkspace
 │   │   └── export/        # tải doc, nhiều doc, folder về file markdown (layout, đặt tên, ghi zip streaming)
-│   ├── ratelimit/         # đếm số lần theo key trong cửa sổ thời gian, trong bộ nhớ (đăng nhập sai)
+│   ├── ratelimit/         # Attempt: đếm và kiểm tra số lần theo key trong một thao tác, cửa sổ cố định, trong bộ nhớ
 │   ├── apidocs/           # Swagger do `make swagger` sinh từ annotation (không sửa tay)
 │   ├── config/config.go   # biến môi trường
 │   └── db/
@@ -90,7 +92,7 @@ flowchart LR
     Query --> Res
 ```
 
-- `auth.Authenticate` chạy trên mọi route, theo thứ tự: request ghi có `Origin` lạ → `403 forbidden` (cả route public); route public (`/health`, `/swagger/*`, `/auth/register`, `/auth/login`) đi qua; còn lại đọc cookie `nodus_session` hoặc `Authorization: Bearer nod_…`, không hợp lệ → `401 unauthenticated`; hợp lệ → lưu `Principal` (`auth.GetPrincipal`). Route chỉ nhận session gắn thêm `auth.RequireSession()` (PAT → `403 forbidden`). Cơ chế xem [[ADR-002-auth]].
+- `auth.Authenticate` chạy trên mọi route, theo thứ tự: request ghi có `Origin` lạ → `403 forbidden` (cả route public); route public (`/health`, `/swagger/*`, `/auth/register`, `/auth/login`) đi qua; còn lại đọc cookie `nodus_session` hoặc `Authorization: Bearer nod_…`, không hợp lệ → `401 unauthenticated`; hợp lệ → lưu `Principal` (`auth.GetPrincipal`). PAT bị chặn mặc định: chỉ route có trong `tokenRoutes` (`internal/modules/auth/token_routes.go`) nhận PAT, route khác trả `403 forbidden`. **Thêm route docs mới mà muốn PAT gọi được thì phải thêm vào danh sách này**; test `TestTokenRoutesExist` bắt lỗi gõ sai, `TestTokenRefusedOutsideTokenRoutes` kiểm tra mọi route còn lại. Router không tin proxy nào (`X-Forwarded-For` bị bỏ qua) trừ địa chỉ trong `TRUSTED_PROXIES`. Cơ chế xem [[ADR-002-auth]].
 - Quyền theo workspace đi qua một hàm `workspace.CanAccess(tx, principal, workspaceID, write)`: không phải member → `404`; `write` với token `docs:read` → `403 insufficient_scope` (sau membership, giữ thứ tự 401 → 404 → 403; auth middleware không kiểm tra scope). Route có `:workspaceId` gắn `guard.RequireRead()` / `guard.RequireWrite()` ngay sau `ParseWorkspaceID`; route theo id (`/docs/:id`, `/folders/:id`, `move`, `links`, `headings`, `export`) để service tải dòng rồi gọi `workspace.CanAccessResource(…, notFound)` — người ngoài nhận `doc_not_found` / `folder_not_found` như khi không có dòng đó. Route ghi tài liệu **phải** gọi với `write = true`. `workspace` import `auth`, không có chiều ngược lại; module `link` import nó với tên `workspaceaccess` vì đã có type `workspace`.
 - Handler chỉ bind, gọi một method của service, trả response. Lỗi thì `_ = c.Error(err)` rồi return; middleware `handleErrors` trả response lỗi.
 - Quy tắc cây (`tree.PlaceNew`, `tree.MoveItem`, `tree.CheckNameFree`…) và `link.RelinkWorkspace` nhận `*gorm.DB` làm tham số nên chạy trong transaction của `folder`/`doc`.
@@ -105,11 +107,11 @@ flowchart LR
 | --- | --- | --- | --- |
 | GET | `/health` | `httpx` | |
 | GET | `/swagger/index.html` | `cmd/api` | Giao diện Swagger; URL cũng được log khi API khởi động |
-| POST | `/auth/register` | `auth` | Public. Tạo user + workspace `Personal` (owner) + session trong 1 transaction, set cookie `nodus_session` → `201 { id, email }`; trùng email → `409 email_taken` — [[FRD-account]] |
-| POST | `/auth/login` | `auth` | Public. Sai email hoặc mật khẩu → `401 invalid_credentials`; quá giới hạn (5 lần / 15 phút theo email, 20 theo IP) → `429 rate_limited`; luôn cấp session mới |
+| POST | `/auth/register` | `auth` | Public. Tạo user + workspace `Personal` (owner) + session trong 1 transaction, set cookie `nodus_session` → `201 { id, email }`; trùng email → `409 email_taken`; quá 10 lần / giờ theo IP → `429 rate_limited` — [[FRD-account]] |
+| POST | `/auth/login` | `auth` | Public. Sai email hoặc mật khẩu → `401 invalid_credentials`; quá giới hạn (5 lần thử / 15 phút theo email, 20 theo IP) → `429 rate_limited`; email không tồn tại vẫn chạy argon2 trên hash giả (cùng thời gian phản hồi); luôn cấp session mới và xóa session cũ trong cookie |
 | POST | `/auth/logout`, `/auth/logout-all` | `auth` | Session. Xóa session hiện tại / mọi session của user (PAT giữ nguyên) → `204` |
 | GET | `/me` | `auth` | Session. `{ id, email, workspaces: [{ id, name, role }] }` — trùng dữ liệu với `GET /workspaces` (chấp nhận), FE phải invalidate cả hai khi workspace hoặc member đổi |
-| GET, POST | `/tokens` | `auth` | Session. GET: danh sách PAT chưa thu hồi; POST `{ name, scope, password }` → `201`, token `nod_…` chỉ có trong response này; sai mật khẩu → `403 invalid_password` |
+| GET, POST | `/tokens` | `auth` | Session. GET: danh sách PAT chưa thu hồi; POST `{ name, scope, password }` → `201`, token `nod_…` chỉ có trong response này; sai mật khẩu → `403 invalid_password`; quá 5 lần thử / 15 phút mỗi user → `429 rate_limited` |
 | DELETE | `/tokens/:id` | `auth` | Session. Thu hồi ngay → `204`; token của người khác hoặc đã thu hồi → `404 token_not_found` |
 | GET | `/workspaces` | `workspace` | Session hoặc PAT. Các workspace user là member `[{ id, name, role }]`, cũ nhất trước — cùng truy vấn với `workspaces` của `GET /me` (`auth.ListWorkspaces`) |
 | POST | `/workspaces` | `workspace` | Session. `{ name }` (trim, 1–100 ký tự, sai → `400 invalid_params`) → `201`, người tạo là `owner` |
@@ -141,6 +143,7 @@ flowchart LR
 ## Dữ liệu
 
 - Tài khoản (migration `accounts`): `users` (email unique, app lưu đã trim + lowercase; `password_hash` argon2id, nullable cho OAuth), `sessions` và `personal_access_tokens` (chỉ lưu `token_hash` SHA-256, unique; FK cascade theo `users`), `workspace_members` (PK `workspace_id, user_id`, index `user_id`). CHECK `role IN ('owner','member')` và `scope IN ('docs:read','docs:write')` khai báo ở `extra_schema.sql`.
+- Migration `auth_hardening`: CHECK `users_email_lowercase` (`email = lower(email)`, khai báo ở `extra_schema.sql`) và index `sessions.expires_at` cho job xóa session hết hạn.
 - FK `workspace_id` của `folders` và `docs` là `ON DELETE CASCADE` (migration `workspace_access`): xóa workspace xóa luôn bên trong. Cùng migration đó xóa workspace seed `Default` (`…0001`) cùng dữ liệu demo ([[ADR-002-auth]], mục Dữ liệu cũ).
 - Bảng: `workspaces`, `folders`, `docs`, `doc_links`. Doc nằm ở gốc, trong folder (`folder_id`) hoặc trong doc khác (`parent_doc_id`), không bao giờ cả hai (CHECK `docs_one_parent`).
 - `doc_links`: `source_doc_id`, `target_ref` (chữ trong `[[...]]`, bỏ `#heading`; `[[...]]` trong code span/code fence không tính), `target_doc_id` (NULL = broken link, FK `SET NULL`). Unique `(source_doc_id, lower(target_ref))` viết tay trong migration. Mỗi lần ghi cây hoặc nội dung, `link.RelinkWorkspace` xóa và dựng lại link của cả workspace trong cùng transaction (xem `ponytail:` trong `link/relink.go`).

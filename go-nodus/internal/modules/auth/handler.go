@@ -25,13 +25,13 @@ func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 	router.POST("/auth/register", httpx.ParseJSONBody[registerRequest](), handler.registerUser)
 	router.POST("/auth/login", httpx.ParseJSONBody[loginRequest](), handler.loginUser)
 
-	sessionOnly := router.Group("", RequireSession())
-	sessionOnly.POST("/auth/logout", handler.logoutSession)
-	sessionOnly.POST("/auth/logout-all", handler.logoutAllSessions)
-	sessionOnly.GET("/me", handler.getCurrentUser)
-	sessionOnly.GET("/tokens", handler.getTokenList)
-	sessionOnly.POST("/tokens", httpx.ParseJSONBody[createTokenRequest](), handler.issueToken)
-	sessionOnly.DELETE("/tokens/:id", httpx.ParseResourceID(errTokenNotFound), handler.removeToken)
+	// Session only: none of these is in tokenRoutes, so a token gets 403.
+	router.POST("/auth/logout", handler.logoutSession)
+	router.POST("/auth/logout-all", handler.logoutAllSessions)
+	router.GET("/me", handler.getCurrentUser)
+	router.GET("/tokens", handler.getTokenList)
+	router.POST("/tokens", httpx.ParseJSONBody[createTokenRequest](), handler.issueToken)
+	router.DELETE("/tokens/:id", httpx.ParseResourceID(errTokenNotFound), handler.removeToken)
 }
 
 // @Summary	Create an account with its personal workspace, and sign in (sets the nodus_session cookie)
@@ -126,7 +126,14 @@ func (handler *Handler) getCurrentUser(ginContext *gin.Context) {
 }
 
 func getClientInfo(ginContext *gin.Context) clientInfo {
-	return clientInfo{IP: ginContext.ClientIP(), UserAgent: ginContext.Request.UserAgent()}
+	// No cookie is not an error: previousSessionToken is then empty.
+	previousSessionToken, _ := ginContext.Cookie(sessionCookieName)
+
+	return clientInfo{
+		IP:                   ginContext.ClientIP(),
+		UserAgent:            ginContext.Request.UserAgent(),
+		previousSessionToken: previousSessionToken,
+	}
 }
 
 // The cookie lives as long as the session can (30 days); the server enforces the 14-day idle limit.

@@ -99,7 +99,7 @@ type Session struct {
 	IP         string    `gorm:"not null;default:''"`
 	CreatedAt  time.Time `gorm:"not null;default:now()"`
 	LastUsedAt time.Time `gorm:"not null;default:now()"`
-	ExpiresAt  time.Time `gorm:"not null"`
+	ExpiresAt  time.Time `gorm:"not null;index"`
 
 	User *User `gorm:"constraint:OnDelete:CASCADE"`
 }

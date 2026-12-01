@@ -62,6 +62,8 @@ type createdTokenResponse struct {
 type clientInfo struct {
 	IP        string
 	UserAgent string
+	// The nodus_session cookie the browser already sends, if any: signing in again ends that session.
+	previousSessionToken string
 }
 
 // signedIn is a new session: the user to answer with and the cookie value to set.

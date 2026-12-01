@@ -19,14 +19,13 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
-// GET /workspaces also takes a token (MCP picks its workspace there); everything else is for the browser only.
+// GET /workspaces also takes a token (MCP picks its workspace there); everything else is for the browser only,
+// because auth's tokenRoutes lists only GET /workspaces from this module.
 func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 	router.GET("/workspaces", handler.getWorkspaceList)
+	router.POST("/workspaces", httpx.ParseJSONBody[createWorkspaceRequest](), handler.createWorkspace)
 
-	sessionOnly := router.Group("", auth.RequireSession())
-	sessionOnly.POST("/workspaces", httpx.ParseJSONBody[createWorkspaceRequest](), handler.createWorkspace)
-
-	workspace := sessionOnly.Group("/workspaces/:workspaceId", httpx.ParseWorkspaceID())
+	workspace := router.Group("/workspaces/:workspaceId", httpx.ParseWorkspaceID())
 	workspace.PATCH("", httpx.ParseJSONBody[renameWorkspaceRequest](), handler.renameWorkspace)
 	workspace.DELETE("", handler.deleteWorkspace)
 	workspace.GET("/members", handler.getMemberList)
@@ -39,6 +38,7 @@ func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 // @Tags		workspace
 // @Success	200	{object}	httpx.SuccessBody{data=[]auth.WorkspaceSummary}
 // @Failure	401	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/workspaces [get]
 func (handler *Handler) getWorkspaceList(ginContext *gin.Context) {
 	workspaces, err := handler.service.List(ginContext.Request.Context(), auth.GetPrincipal(ginContext).UserID)

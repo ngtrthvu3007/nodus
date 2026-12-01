@@ -17,6 +17,7 @@ import (
 	_ "go-nodus/internal/apidocs"
 	"go-nodus/internal/config"
 	"go-nodus/internal/httpx"
+	"go-nodus/internal/modules/auth"
 )
 
 const (
@@ -25,8 +26,9 @@ const (
 )
 
 type app struct {
-	db     *gorm.DB
-	server *http.Server
+	db          *gorm.DB
+	server      *http.Server
+	authService *auth.Service
 }
 
 func newApp(cfg config.Config) (*app, error) {
@@ -35,12 +37,21 @@ func newApp(cfg config.Config) (*app, error) {
 		return nil, err
 	}
 
-	authenticate, apiModules := modules(database, cfg.AllowedOrigin)
-	router := httpx.NewRouter(cfg.AllowedOrigin, authenticate, apiModules...)
+	built := buildModules(database, cfg.AllowedOrigin)
+	router := httpx.NewRouter(cfg.AllowedOrigin, built.authenticate, built.modules...)
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
+	// NewRouter trusts no proxy; behind a reverse proxy its address must be listed, or every client shares its IP.
+	if len(cfg.TrustedProxies) > 0 {
+		err = router.SetTrustedProxies(cfg.TrustedProxies)
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("TRUSTED_PROXIES: %w", err), (&app{db: database}).closeDB())
+		}
+	}
+
 	return &app{
-		db: database,
+		db:          database,
+		authService: built.authService,
 		server: &http.Server{
 			Addr:              ":" + cfg.Port,
 			Handler:           router,
@@ -50,6 +61,9 @@ func newApp(cfg config.Config) (*app, error) {
 }
 
 func (application *app) run(ctx context.Context) error {
+	// Stops with the server: ctx ends on SIGINT/SIGTERM.
+	go runEvery(ctx, sessionCleanupInterval, application.deleteEndedSessions)
+
 	serveErr := make(chan error, 1)
 	go func() {
 		slog.Info("server listening", "addr", application.server.Addr)

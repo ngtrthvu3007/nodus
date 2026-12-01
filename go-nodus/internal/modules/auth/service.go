@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -20,6 +21,8 @@ const (
 	sessionLifetime    = 30 * 24 * time.Hour
 	// last_used_at of sessions and tokens is written at most once per interval, not on every request.
 	lastUsedWriteInterval = time.Minute
+	// sessions.user_agent is cut to this many characters: the header has no length limit of its own.
+	maxUserAgentLength = 255
 
 	personalWorkspaceName = "Personal"
 )
@@ -31,29 +34,43 @@ var (
 	errEmailTaken         = httpx.NewError(http.StatusConflict, "email_taken", "Email is already registered")
 )
 
-// LoginLimiters count failed logins per email and per IP.
-type LoginLimiters struct {
-	Email *ratelimit.Limiter
-	IP    *ratelimit.Limiter
+// Limiters cap the routes that check a password or create an account. Every attempt counts, and a success resets
+// the count of its own key (email or user), not the per-IP ones.
+type Limiters struct {
+	LoginPerEmail *ratelimit.Limiter
+	LoginPerIP    *ratelimit.Limiter
+	RegisterPerIP *ratelimit.Limiter
+	// Wrong passwords when creating a token, per signed-in user.
+	ReauthPerUser *ratelimit.Limiter
 }
 
 type Service struct {
-	db            *gorm.DB
-	loginLimiters LoginLimiters
+	db       *gorm.DB
+	limiters Limiters
+	hasher   *PasswordHasher
 }
 
-func NewService(database *gorm.DB, loginLimiters LoginLimiters) *Service {
-	return &Service{db: database, loginLimiters: loginLimiters}
+func NewService(database *gorm.DB, limiters Limiters, hasher *PasswordHasher) *Service {
+	return &Service{db: database, limiters: limiters, hasher: hasher}
 }
 
 // Register creates the account, its personal workspace (the user is owner) and a session, in one transaction.
 func (service *Service) Register(ctx context.Context, request registerRequest, client clientInfo) (signedIn, error) {
-	err := checkPassword(request.Password)
+	if !service.limiters.RegisterPerIP.Attempt(client.IP) {
+		return signedIn{}, httpx.ErrRateLimited
+	}
+
+	password := normalizePassword(request.Password)
+	err := checkPassword(password)
 	if err != nil {
 		return signedIn{}, err
 	}
 
-	passwordHash := hashPassword(request.Password)
+	passwordHash, err := service.hasher.hash(ctx, password)
+	if err != nil {
+		return signedIn{}, err
+	}
+
 	user := db.User{Email: NormalizeEmail(request.Email), PasswordHash: &passwordHash}
 
 	var sessionToken string
@@ -72,7 +89,7 @@ func (service *Service) Register(ctx context.Context, request registerRequest, c
 			return err
 		}
 
-		sessionToken, err = createSession(tx, user.ID, client)
+		sessionToken, err = replaceSession(tx, user.ID, client)
 		return err
 	})
 
@@ -83,27 +100,26 @@ func (service *Service) Register(ctx context.Context, request registerRequest, c
 	return signedIn{user: toUserResponse(user), sessionToken: sessionToken}, nil
 }
 
-// Login answers the same error for an unknown email and a wrong password.
-// Failures are counted per email and per IP; past the limit every attempt is refused.
+// Login answers the same error, in about the same time, for an unknown email and a wrong password.
+// Attempts are counted per email and per IP before the password is checked; past either limit every attempt is
+// refused, and a success resets the email's count.
 func (service *Service) Login(ctx context.Context, request loginRequest, client clientInfo) (signedIn, error) {
 	database := service.db.WithContext(ctx)
 	email := NormalizeEmail(request.Email)
 
-	if service.loginLimiters.Email.IsBlocked(email) || service.loginLimiters.IP.IsBlocked(client.IP) {
+	// Both are counted, even when the first one is already over its limit.
+	isEmailAllowed := service.limiters.LoginPerEmail.Attempt(email)
+	isIPAllowed := service.limiters.LoginPerIP.Attempt(client.IP)
+	if !isEmailAllowed || !isIPAllowed {
 		return signedIn{}, httpx.ErrRateLimited
 	}
 
-	user, err := checkCredentials(database, email, request.Password)
-	if errors.Is(err, errInvalidCredentials) {
-		service.loginLimiters.Email.Hit(email)
-		service.loginLimiters.IP.Hit(client.IP)
-	}
-
+	user, err := service.checkCredentials(ctx, email, normalizePassword(request.Password))
 	if err != nil {
 		return signedIn{}, err
 	}
 
-	service.loginLimiters.Email.Reset(email)
+	service.limiters.LoginPerEmail.Reset(email)
 
 	var sessionToken string
 	err = database.Transaction(func(tx *gorm.DB) error {
@@ -112,7 +128,7 @@ func (service *Service) Login(ctx context.Context, request loginRequest, client 
 			return err
 		}
 
-		sessionToken, err = createSession(tx, user.ID, client)
+		sessionToken, err = replaceSession(tx, user.ID, client)
 		return err
 	})
 
@@ -130,6 +146,18 @@ func (service *Service) Logout(ctx context.Context, sessionID uuid.UUID) error {
 // LogoutAll ends every session of the user, the current one included. Tokens stay valid.
 func (service *Service) LogoutAll(ctx context.Context, userID uuid.UUID) error {
 	return service.db.WithContext(ctx).Delete(&db.Session{}, "user_id = ?", userID).Error
+}
+
+// DeleteEndedSessions removes every expired or idle session, of every user; a job runs it periodically, so sessions
+// of users who never come back do not pile up. It returns how many were removed.
+func (service *Service) DeleteEndedSessions(ctx context.Context) (int64, error) {
+	now := time.Now()
+
+	result := service.db.WithContext(ctx).
+		Where("expires_at <= ? OR last_used_at <= ?", now, now.Add(-sessionIdleTimeout)).
+		Delete(&db.Session{})
+
+	return result.RowsAffected, result.Error
 }
 
 // GetUser is the signed-in user with the workspaces they belong to (the same list as GET /workspaces).
@@ -184,33 +212,40 @@ func (service *Service) ResolveSession(ctx context.Context, sessionToken string)
 	}
 
 	if now.Sub(session.LastUsedAt) > lastUsedWriteInterval {
-		err = database.Model(&db.Session{}).Where("id = ?", session.ID).Update("last_used_at", now).Error
-		if err != nil {
-			return Principal{}, err
-		}
+		touchLastUsed(ctx, database.Model(&db.Session{}).Where("id = ?", session.ID), now)
 	}
 
 	return Principal{UserID: session.UserID, AuthMethod: AuthMethodSession, SessionID: session.ID}, nil
 }
 
-// checkCredentials returns errInvalidCredentials for an unknown email, an account without a password
-// (OAuth only) and a wrong password alike.
-func checkCredentials(database *gorm.DB, email string, password string) (*db.User, error) {
-	var user db.User
-	err := database.Where("email = ?", email).First(&user).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, errInvalidCredentials
-	}
-
+// touchLastUsed records when a session or token was last used. It is bookkeeping, not part of the request: a failure
+// is logged and the request goes on.
+func touchLastUsed(ctx context.Context, query *gorm.DB, now time.Time) {
+	err := query.Update("last_used_at", now).Error
 	if err != nil {
+		slog.WarnContext(ctx, "could not record last use", "err", err)
+	}
+}
+
+// checkCredentials returns errInvalidCredentials for an unknown email, an account without a password
+// (OAuth only) and a wrong password alike, and runs argon2 in all three, so the time taken does not tell them apart.
+func (service *Service) checkCredentials(ctx context.Context, email string, password string) (*db.User, error) {
+	var user db.User
+	err := service.db.WithContext(ctx).Where("email = ?", email).First(&user).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
 
-	if user.PasswordHash == nil {
+	if err != nil || user.PasswordHash == nil {
+		err = service.hasher.verifyDummy(ctx, password)
+		if err != nil {
+			return nil, err
+		}
+
 		return nil, errInvalidCredentials
 	}
 
-	ok, err := verifyPassword(password, *user.PasswordHash)
+	ok, err := service.hasher.verify(ctx, password, *user.PasswordHash)
 	if err != nil {
 		return nil, err
 	}
@@ -235,15 +270,23 @@ func createPersonalWorkspace(tx *gorm.DB, userID uuid.UUID) error {
 	return tx.Create(&member).Error
 }
 
-// createSession always makes a new session (never reuses one), which prevents session fixation.
-func createSession(tx *gorm.DB, userID uuid.UUID, client clientInfo) (string, error) {
+// replaceSession ends the session the browser already had (another account, or the same one) and always makes a new
+// one, never reusing a token: this prevents session fixation.
+func replaceSession(tx *gorm.DB, userID uuid.UUID, client clientInfo) (string, error) {
+	if client.previousSessionToken != "" {
+		err := tx.Delete(&db.Session{}, "token_hash = ?", hashSecret(client.previousSessionToken)).Error
+		if err != nil {
+			return "", err
+		}
+	}
+
 	sessionToken := generateSecret()
 	now := time.Now()
 
 	session := db.Session{
 		UserID:     userID,
 		TokenHash:  hashSecret(sessionToken),
-		UserAgent:  client.UserAgent,
+		UserAgent:  truncateRunes(client.UserAgent, maxUserAgentLength),
 		IP:         client.IP,
 		LastUsedAt: now,
 		ExpiresAt:  now.Add(sessionLifetime),
@@ -257,7 +300,7 @@ func createSession(tx *gorm.DB, userID uuid.UUID, client clientInfo) (string, er
 	return sessionToken, nil
 }
 
-// deleteEndedSessions removes the user's expired sessions, so the table does not grow without a cleanup job.
+// deleteEndedSessions removes the user's expired sessions at login; DeleteEndedSessions does the same for everyone.
 func deleteEndedSessions(tx *gorm.DB, userID uuid.UUID) error {
 	now := time.Now()
 
@@ -268,6 +311,16 @@ func deleteEndedSessions(tx *gorm.DB, userID uuid.UUID) error {
 		now,
 		now.Add(-sessionIdleTimeout),
 	).Error
+}
+
+// truncateRunes cuts by characters, not bytes, so a multi-byte character is never split.
+func truncateRunes(text string, maxLength int) string {
+	runes := []rune(text)
+	if len(runes) <= maxLength {
+		return text
+	}
+
+	return string(runes[:maxLength])
 }
 
 func NormalizeEmail(email string) string {

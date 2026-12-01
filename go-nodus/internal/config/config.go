@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -11,6 +12,8 @@ type Config struct {
 	DatabaseURL   string
 	Port          string
 	AllowedOrigin string
+	// Reverse proxies (IPs or CIDRs) whose X-Forwarded-For is believed. Empty: none, the connection's IP is used.
+	TrustedProxies []string
 }
 
 func Load() (Config, error) {
@@ -27,9 +30,10 @@ func Load() (Config, error) {
 	}
 
 	return Config{
-		DatabaseURL:   databaseURL,
-		Port:          getEnv("PORT", "8080"),
-		AllowedOrigin: allowedOrigin,
+		DatabaseURL:    databaseURL,
+		Port:           getEnv("PORT", "8080"),
+		AllowedOrigin:  allowedOrigin,
+		TrustedProxies: splitList(getEnv("TRUSTED_PROXIES", "")),
 	}, nil
 }
 
@@ -38,4 +42,16 @@ func getEnv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// splitList reads "a, b,c" as [a b c]; an empty value is an empty list.
+func splitList(value string) []string {
+	var items []string
+	for _, item := range strings.Split(value, ",") {
+		if trimmed := strings.TrimSpace(item); trimmed != "" {
+			items = append(items, trimmed)
+		}
+	}
+
+	return items
 }

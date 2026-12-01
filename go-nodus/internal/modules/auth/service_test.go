@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
+	"go-nodus/internal/db"
 	"go-nodus/internal/httpx"
 	"go-nodus/internal/ratelimit"
 )
@@ -53,12 +54,18 @@ func openTestDB(t *testing.T) *gorm.DB {
 	return tx
 }
 
-func newLimiters(perEmail int, perIP int) LoginLimiters {
-	return LoginLimiters{Email: ratelimit.New(perEmail, time.Minute), IP: ratelimit.New(perIP, time.Minute)}
+// newLimiters sets the login limits; register and re-authentication get limits no test reaches unless it sets them.
+func newLimiters(loginPerEmail int, loginPerIP int) Limiters {
+	return Limiters{
+		LoginPerEmail: ratelimit.New(loginPerEmail, time.Minute),
+		LoginPerIP:    ratelimit.New(loginPerIP, time.Minute),
+		RegisterPerIP: ratelimit.New(1000, time.Minute),
+		ReauthPerUser: ratelimit.New(1000, time.Minute),
+	}
 }
 
-func newTestService(t *testing.T, limiters LoginLimiters) *Service {
-	return NewService(openTestDB(t), limiters)
+func newTestService(t *testing.T, limiters Limiters) *Service {
+	return NewService(openTestDB(t), limiters, NewPasswordHasher(4))
 }
 
 // newEmail is unique so tests never collide with rows already in the database.
@@ -271,26 +278,25 @@ func TestTokenThroughMiddleware(t *testing.T) {
 		return []string{"Authorization", "Bearer " + created.Token}
 	}
 
-	recorder := sendRequest(router, http.MethodGet, "/probe", bearer(readToken)...)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("docs:read GET = %d, want 200", recorder.Code)
+	// /probe is not in tokenRoutes: tokens are refused by default, whatever their scope. Which routes accept a token,
+	// and the docs:read scope on them, are checked through the real routes in cmd/api.
+	for _, token := range []createdTokenResponse{readToken, writeToken} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			recorder := sendRequest(router, method, "/probe", bearer(token)...)
+			if recorder.Code != http.StatusForbidden || getErrorCode(t, recorder) != "forbidden" {
+				t.Fatalf("%s token, %s /probe = %d, want 403 forbidden", token.Scope, method, recorder.Code)
+			}
+		}
 	}
 
-	// The middleware lets a docs:read write through: workspace.CanAccess refuses it after the membership check,
-	// so a non-member still gets 404 first (see the access matrix in cmd/api).
-	recorder = sendRequest(router, http.MethodPost, "/probe", bearer(readToken)...)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("docs:read POST through the middleware = %d %q, want 200", recorder.Code, recorder.Body.String())
-	}
-
-	recorder = sendRequest(router, http.MethodPost, "/probe", bearer(writeToken)...)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("docs:write POST = %d, want 200", recorder.Code)
-	}
-
-	recorder = sendRequest(router, http.MethodGet, "/me", bearer(writeToken)...)
+	recorder := sendRequest(router, http.MethodGet, "/me", bearer(writeToken)...)
 	if recorder.Code != http.StatusForbidden || getErrorCode(t, recorder) != "forbidden" {
 		t.Fatalf("token on /me = %d %q, want 403 forbidden", recorder.Code, recorder.Body.String())
+	}
+
+	recorder = sendRequest(router, http.MethodGet, "/probe", "Authorization", "bearer "+writeToken.Token)
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("lowercase bearer = %d, want the token read (then refused on /probe with 403)", recorder.Code)
 	}
 
 	err := service.RevokeToken(ctx, user.ID, writeToken.ID)
@@ -308,8 +314,138 @@ func TestTokenThroughMiddleware(t *testing.T) {
 		t.Fatalf("login: %v", err)
 	}
 
-	recorder = sendRequest(router, http.MethodGet, "/me", "Cookie", sessionCookieName+"="+session.sessionToken)
+	cookie := sessionCookieName + "=" + session.sessionToken
+
+	recorder = sendRequest(router, http.MethodGet, "/me", "Cookie", cookie)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("session on /me = %d, want 200", recorder.Code)
+	}
+
+	recorder = sendRequest(router, http.MethodGet, "/probe", "Cookie", cookie)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("session on /probe = %d, want 200: only tokens are refused by default", recorder.Code)
+	}
+}
+
+func TestRegisterRateLimit(t *testing.T) {
+	limiters := newLimiters(100, 100)
+	limiters.RegisterPerIP = ratelimit.New(2, time.Minute)
+	service := newTestService(t, limiters)
+
+	registerTestUser(t, service, newEmail())
+	registerTestUser(t, service, newEmail())
+
+	request := registerRequest{Email: newEmail(), Password: testPassword}
+	_, err := service.Register(context.Background(), request, testClient)
+	if !errors.Is(err, httpx.ErrRateLimited) {
+		t.Fatalf("third registration from one IP = %v, want rate_limited", err)
+	}
+}
+
+// Wrong passwords when creating a token are limited per user; a success resets the count.
+func TestCreateTokenPasswordLimit(t *testing.T) {
+	limiters := newLimiters(100, 100)
+	limiters.ReauthPerUser = ratelimit.New(2, time.Minute)
+	service := newTestService(t, limiters)
+	ctx := context.Background()
+	user := registerTestUser(t, service, newEmail())
+
+	wrong := createTokenRequest{Name: "cli", Scope: ScopeDocsRead, Password: "wrong horse battery staple"}
+	right := createTokenRequest{Name: "cli", Scope: ScopeDocsRead, Password: testPassword}
+
+	_, err := service.CreateToken(ctx, user.ID, wrong)
+	if !errors.Is(err, errInvalidPassword) {
+		t.Fatalf("first wrong password = %v, want invalid_password", err)
+	}
+
+	_, err = service.CreateToken(ctx, user.ID, right)
+	if err != nil {
+		t.Fatalf("right password under the limit: %v", err)
+	}
+
+	for range 2 {
+		_, _ = service.CreateToken(ctx, user.ID, wrong)
+	}
+
+	_, err = service.CreateToken(ctx, user.ID, right)
+	if !errors.Is(err, httpx.ErrRateLimited) {
+		t.Fatalf("past the limit = %v, want rate_limited even with the right password", err)
+	}
+}
+
+// Signing in again ends the session the browser already had.
+func TestLoginEndsPreviousSession(t *testing.T) {
+	service := newTestService(t, newLimiters(100, 100))
+	ctx := context.Background()
+	email := newEmail()
+	registerTestUser(t, service, email)
+
+	first, err := login(service, email, testPassword)
+	if err != nil {
+		t.Fatalf("first login: %v", err)
+	}
+
+	client := testClient
+	client.previousSessionToken = first.sessionToken
+
+	second, err := service.Login(ctx, loginRequest{Email: email, Password: testPassword}, client)
+	if err != nil {
+		t.Fatalf("second login: %v", err)
+	}
+
+	_, err = service.ResolveSession(ctx, first.sessionToken)
+	if !errors.Is(err, errUnauthenticated) {
+		t.Fatalf("previous session = %v, want ended", err)
+	}
+
+	_, err = service.ResolveSession(ctx, second.sessionToken)
+	if err != nil {
+		t.Fatalf("new session: %v", err)
+	}
+}
+
+func TestUserAgentIsTruncated(t *testing.T) {
+	service := newTestService(t, newLimiters(100, 100))
+	client := testClient
+	client.UserAgent = strings.Repeat("A", 1000)
+
+	request := registerRequest{Email: newEmail(), Password: testPassword}
+	session, err := service.Register(context.Background(), request, client)
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+
+	var stored db.Session
+	service.db.Where("token_hash = ?", hashSecret(session.sessionToken)).First(&stored)
+	if len(stored.UserAgent) != maxUserAgentLength {
+		t.Fatalf("stored user agent has %d characters, want %d", len(stored.UserAgent), maxUserAgentLength)
+	}
+}
+
+// The cleanup job deletes ended sessions of everyone, not only of a user who signs in again.
+func TestDeleteEndedSessions(t *testing.T) {
+	service := newTestService(t, newLimiters(100, 100))
+	ctx := context.Background()
+	email := newEmail()
+	registerTestUser(t, service, email)
+
+	session, err := login(service, email, testPassword)
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+
+	tokenHash := hashSecret(session.sessionToken)
+	expired := time.Now().Add(-time.Minute)
+	service.db.Model(&db.Session{}).Where("token_hash = ?", tokenHash).Update("expires_at", expired)
+
+	removed, err := service.DeleteEndedSessions(ctx)
+	if err != nil || removed < 1 {
+		t.Fatalf("removed = %d, err = %v; want the expired session deleted", removed, err)
+	}
+
+	var left int64
+	service.db.Model(&db.Session{}).Where("token_hash = ?", tokenHash).Count(&left)
+	if left != 0 {
+		t.Fatal("the expired session must be gone")
 	}
 }

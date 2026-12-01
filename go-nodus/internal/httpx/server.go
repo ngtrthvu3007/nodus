@@ -37,6 +37,9 @@ func NewRouter(allowedOrigin string, authenticate gin.HandlerFunc, modules ...Mo
 	}
 
 	router := gin.New()
+	// Gin trusts X-Forwarded-For from anyone by default, so a client could pick its own IP and dodge the per-IP
+	// limits. No proxy is trusted here; a deployment behind one sets TRUSTED_PROXIES (see SetTrustedProxies in app.go).
+	_ = router.SetTrustedProxies(nil)
 	router.Use(gin.Logger(), gin.Recovery(), cors.New(corsConfig), handleErrors(), authenticate)
 
 	router.GET("/health", func(ginContext *gin.Context) {
