@@ -1,6 +1,7 @@
 "use client";
 
 import { Input, Modal } from "antd";
+import { FormField } from "@/shared/components";
 import { useCreateWorkspaceForm } from "../hooks";
 
 type CreateWorkspaceDialogProps = {
@@ -20,19 +21,18 @@ export const CreateWorkspaceDialog = ({ open, onClose }: CreateWorkspaceDialogPr
       onOk={() => form.submit()}
       onCancel={form.close}
       destroyOnHidden>
-      <form noValidate onSubmit={form.submit} className="flex flex-col gap-1 pt-2">
-        <label htmlFor="workspace-name" className="text-ui-sm font-medium">
-          Name
-        </label>
-        <Input
-          id="workspace-name"
-          autoFocus
-          placeholder="Team docs"
-          value={form.name}
-          status={form.error ? "error" : undefined}
-          onChange={(event) => form.onNameChange(event.target.value)}
-        />
-        {form.error && <p className="text-ui-sm text-error">{form.error}</p>}
+      <form noValidate onSubmit={form.submit} className="pt-2">
+        <FormField label="Name" error={form.error}>
+          {(control) => (
+            <Input
+              {...control}
+              autoFocus
+              placeholder="Team docs"
+              value={form.name}
+              onChange={(event) => form.onNameChange(event.target.value)}
+            />
+          )}
+        </FormField>
       </form>
     </Modal>
   );
