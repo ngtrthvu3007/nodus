@@ -94,11 +94,11 @@ func (handler *Handler) renameWorkspace(ginContext *gin.Context) {
 	httpx.WriteOK(ginContext, http.StatusOK, workspace)
 }
 
-// @Summary	Delete a workspace with every folder, doc and link in it (owner only)
+// @Summary	Delete a workspace with every folder, doc and link in it (owner only; the Personal workspace stays)
 // @Tags		workspace
-// @Param		workspaceId	path	string	true	"Workspace ID"	format(uuid)
+// @Param		workspaceId		path	string	true	"Workspace ID"	format(uuid)
 // @Success	204
-// @Failure	401,403,404	{object}	httpx.ErrorBody
+// @Failure	401,403,404,409	{object}	httpx.ErrorBody
 // @Router		/workspaces/{workspaceId} [delete]
 func (handler *Handler) deleteWorkspace(ginContext *gin.Context) {
 	err := handler.service.Delete(
@@ -136,7 +136,7 @@ func (handler *Handler) getMemberList(ginContext *gin.Context) {
 	httpx.WriteOK(ginContext, http.StatusOK, members)
 }
 
-// @Summary	Add an existing account as a member, by email (owner only, rate limited)
+// @Summary	Add an existing account as a member, by email (owner only, not the Personal workspace, rate limited)
 // @Tags		workspace
 // @Param		workspaceId			path		string				true	"Workspace ID"	format(uuid)
 // @Param		body				body		addMemberRequest	true	"Email; role is member when left out"

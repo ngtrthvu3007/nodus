@@ -4,6 +4,8 @@ definitions:
     properties:
       id:
         type: string
+      isPersonal:
+        type: boolean
       name:
         type: string
       role:
@@ -1103,7 +1105,12 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
-      summary: Delete a workspace with every folder, doc and link in it (owner only)
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+      summary: Delete a workspace with every folder, doc and link in it (owner only;
+        the Personal workspace stays)
       tags:
       - workspace
     patch:
@@ -1466,7 +1473,8 @@ paths:
           description: Too Many Requests
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
-      summary: Add an existing account as a member, by email (owner only, rate limited)
+      summary: Add an existing account as a member, by email (owner only, not the
+        Personal workspace, rate limited)
       tags:
       - workspace
   /workspaces/{workspaceId}/members/{userId}:

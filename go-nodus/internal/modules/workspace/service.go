@@ -19,10 +19,17 @@ import (
 
 const maxWorkspaceNameLength = 100
 
-var errInvalidWorkspaceName = httpx.NewError(
-	http.StatusBadRequest,
-	"invalid_params",
-	"Workspace name must be 1-100 characters",
+var (
+	errInvalidWorkspaceName = httpx.NewError(
+		http.StatusBadRequest,
+		"invalid_params",
+		"Workspace name must be 1-100 characters",
+	)
+	errPersonalWorkspace = httpx.NewError(
+		http.StatusConflict,
+		"personal_workspace",
+		"The Personal workspace cannot be deleted or shared",
+	)
 )
 
 type Service struct {
@@ -85,16 +92,22 @@ func (service *Service) Rename(
 		return auth.WorkspaceSummary{}, err
 	}
 
+	isPersonal, err := getIsPersonal(database, workspaceID)
+	if err != nil {
+		return auth.WorkspaceSummary{}, err
+	}
+
 	err = database.Model(&db.Workspace{}).Where("id = ?", workspaceID).Update("name", name).Error
 	if err != nil {
 		return auth.WorkspaceSummary{}, err
 	}
 
-	return auth.WorkspaceSummary{ID: workspaceID, Name: name, Role: auth.RoleOwner}, nil
+	return auth.WorkspaceSummary{ID: workspaceID, Name: name, Role: auth.RoleOwner, IsPersonal: isPersonal}, nil
 }
 
 // Delete removes the workspace and, through the foreign keys, every folder, doc, link and member in it.
-// The frontend asks for the workspace name again before calling it.
+// The frontend asks for the workspace name again before calling it. The Personal workspace stays, so every
+// user keeps a place for their docs.
 func (service *Service) Delete(ctx context.Context, userID uuid.UUID, workspaceID uuid.UUID) error {
 	return service.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		err := checkOwner(tx, workspaceID, userID)
@@ -102,8 +115,41 @@ func (service *Service) Delete(ctx context.Context, userID uuid.UUID, workspaceI
 			return err
 		}
 
+		err = checkNotPersonal(tx, workspaceID)
+		if err != nil {
+			return err
+		}
+
 		return tx.Delete(&db.Workspace{}, "id = ?", workspaceID).Error
 	})
+}
+
+// Call after checkOwner, so an outsider still gets 404 and learns nothing about the workspace.
+func checkNotPersonal(tx *gorm.DB, workspaceID uuid.UUID) error {
+	isPersonal, err := getIsPersonal(tx, workspaceID)
+	if err != nil {
+		return err
+	}
+
+	if isPersonal {
+		return errPersonalWorkspace
+	}
+
+	return nil
+}
+
+func getIsPersonal(tx *gorm.DB, workspaceID uuid.UUID) (bool, error) {
+	var workspace db.Workspace
+	err := tx.Select("personal_for_user_id").Where("id = ?", workspaceID).Take(&workspace).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, httpx.ErrWorkspaceNotFound
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	return workspace.PersonalForUserID != nil, nil
 }
 
 func validateWorkspaceName(name string) (string, error) {

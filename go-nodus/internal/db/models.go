@@ -9,10 +9,15 @@ import (
 )
 
 // Workspace owns every folder and doc; deleting it deletes them too (their foreign keys cascade).
+// PersonalForUserID marks the Personal workspace made at register, and whose it is: it cannot be deleted or shared.
 type Workspace struct {
-	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	Name      string    `gorm:"not null"`
-	CreatedAt time.Time `gorm:"not null;default:now()"`
+	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	Name              string     `gorm:"not null"`
+	PersonalForUserID *uuid.UUID `gorm:"type:uuid;uniqueIndex"`
+	CreatedAt         time.Time  `gorm:"not null;default:now()"`
+
+	// Relations only declare foreign keys for Atlas.
+	PersonalForUser *User `gorm:"foreignKey:PersonalForUserID;constraint:OnDelete:CASCADE"`
 }
 
 // Folder holds docs and other folders. ParentFolderID nil = root.

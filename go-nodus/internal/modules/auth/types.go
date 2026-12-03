@@ -30,10 +30,12 @@ type currentUserResponse struct {
 }
 
 // WorkspaceSummary is a workspace as one of its members sees it; GET /workspaces answers a list of them.
+// IsPersonal: the owner's Personal workspace, which cannot be deleted or get members.
 type WorkspaceSummary struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
-	Role string    `json:"role"`
+	ID         uuid.UUID `json:"id"`
+	Name       string    `json:"name"`
+	Role       string    `json:"role"`
+	IsPersonal bool      `json:"isPersonal"`
 }
 
 type createTokenRequest struct {

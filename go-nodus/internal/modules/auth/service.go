@@ -155,7 +155,8 @@ func ListWorkspaces(tx *gorm.DB, userID uuid.UUID) ([]WorkspaceSummary, error) {
 	workspaces := []WorkspaceSummary{}
 
 	err := tx.Table("workspace_members").
-		Select("workspaces.id, workspaces.name, workspace_members.role").
+		Select("workspaces.id, workspaces.name, workspace_members.role, "+
+			"workspaces.personal_for_user_id IS NOT NULL AS is_personal").
 		Joins("JOIN workspaces ON workspaces.id = workspace_members.workspace_id").
 		Where("workspace_members.user_id = ?", userID).
 		Order("workspaces.created_at, workspaces.id").
@@ -223,7 +224,7 @@ func checkCredentials(database *gorm.DB, email string, password string) (*db.Use
 }
 
 func createPersonalWorkspace(tx *gorm.DB, userID uuid.UUID) error {
-	workspace := db.Workspace{Name: personalWorkspaceName}
+	workspace := db.Workspace{Name: personalWorkspaceName, PersonalForUserID: &userID}
 
 	err := tx.Create(&workspace).Error
 	if err != nil {
