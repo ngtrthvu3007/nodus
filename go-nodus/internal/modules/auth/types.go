@@ -12,7 +12,7 @@ type registerRequest struct {
 }
 
 type loginRequest struct {
-	Email    string `json:"email" binding:"required"`
+	Email    string `json:"email" binding:"required,max=254"`
 	Password string `json:"password" binding:"required"`
 }
 
@@ -30,12 +30,12 @@ type currentUserResponse struct {
 }
 
 // WorkspaceSummary is a workspace as one of its members sees it; GET /workspaces answers a list of them.
-// IsPersonal: the owner's Personal workspace, which cannot be deleted or get members.
+// IsPersonalWorkspace: the owner's Personal workspace, which cannot be deleted or get members.
 type WorkspaceSummary struct {
-	ID         uuid.UUID `json:"id"`
-	Name       string    `json:"name"`
-	Role       string    `json:"role"`
-	IsPersonal bool      `json:"isPersonal"`
+	ID                  uuid.UUID `json:"id"`
+	Name                string    `json:"name"`
+	Role                string    `json:"role"`
+	IsPersonalWorkspace bool      `json:"isPersonal"`
 }
 
 type createTokenRequest struct {
@@ -64,6 +64,8 @@ type createdTokenResponse struct {
 type clientInfo struct {
 	IP        string
 	UserAgent string
+	// The nodus_session cookie the browser already sends, if any: signing in again ends that session.
+	previousSessionToken string
 }
 
 // signedIn is a new session: the user to answer with and the cookie value to set.

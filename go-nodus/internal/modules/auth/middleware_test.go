@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -145,21 +146,74 @@ func TestOriginOnPublicRoutes(t *testing.T) {
 	}
 }
 
-func TestRequireSession(t *testing.T) {
-	tokenContext := newTestContext(http.MethodGet, "")
-	tokenContext.Set(principalKey, Principal{AuthMethod: AuthMethodToken, Scope: ScopeDocsWrite})
-	RequireSession()(tokenContext)
+// The email length is checked when the body is read, so no database is needed.
+func TestLoginEmailTooLong(t *testing.T) {
+	router := newTestRouter(NewHandler(&Service{}, testAllowedOrigin))
+	email := strings.Repeat("a", 255-len("@example.test")) + "@example.test"
+	body := `{"email":"` + email + `","password":"whatever"}`
 
-	if !tokenContext.IsAborted() || !errors.Is(tokenContext.Errors.Last(), httpx.ErrForbidden) {
-		t.Fatal("a token on a session-only route must be refused with forbidden")
+	request := httptest.NewRequest(http.MethodPost, "http://"+testAPIHost+"/auth/login", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("login with a 255-character email = %d, want 400", recorder.Code)
+	}
+}
+
+func TestParseBearer(t *testing.T) {
+	cases := []struct {
+		header string
+		token  string
+		ok     bool
+	}{
+		{"Bearer nod_abc", "nod_abc", true},
+		{"bearer nod_abc", "nod_abc", true},
+		{"BEARER   nod_abc  ", "nod_abc", true},
+		{"Basic nod_abc", "", false},
+		{"Bearer", "", false},
+		{"Bearer   ", "", false},
+		{"nod_abc", "", false},
 	}
 
-	sessionContext := newTestContext(http.MethodGet, "")
-	sessionContext.Set(principalKey, Principal{AuthMethod: AuthMethodSession})
-	RequireSession()(sessionContext)
+	for _, testCase := range cases {
+		token, ok := parseBearer(testCase.header)
+		if token != testCase.token || ok != testCase.ok {
+			t.Fatalf("parseBearer(%q) = %q, %v; want %q, %v", testCase.header, token, ok, testCase.token, testCase.ok)
+		}
+	}
+}
 
-	if sessionContext.IsAborted() {
-		t.Fatal("a session must pass")
+// Tokens reach the docs API and the list of workspaces, nothing about the account or workspace management.
+func TestAllowsToken(t *testing.T) {
+	allowed := [][2]string{
+		{http.MethodGet, "/workspaces"},
+		{http.MethodGet, "/workspaces/:workspaceId/tree"},
+		{http.MethodPut, "/docs/:id"},
+		{http.MethodPost, "/workspaces/:workspaceId/docs/export"},
+	}
+	refused := [][2]string{
+		{http.MethodGet, "/me"},
+		{http.MethodPost, "/tokens"},
+		{http.MethodPost, "/auth/logout"},
+		{http.MethodPost, "/workspaces"},
+		{http.MethodDelete, "/workspaces/:workspaceId"},
+		{http.MethodGet, "/workspaces/:workspaceId/members"},
+		{http.MethodGet, "/probe"},
+	}
+
+	for _, route := range allowed {
+		if !AllowsToken(route[0], route[1]) {
+			t.Fatalf("%s %s must accept a token", route[0], route[1])
+		}
+	}
+
+	for _, route := range refused {
+		if AllowsToken(route[0], route[1]) {
+			t.Fatalf("%s %s must refuse a token", route[0], route[1])
+		}
 	}
 }
 

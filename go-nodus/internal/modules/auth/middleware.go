@@ -40,17 +40,15 @@ func (handler *Handler) Authenticate() gin.HandlerFunc {
 			return
 		}
 
+		// Tokens are refused by default: only the routes in tokenRoutes accept them.
+		isToken := principal.AuthMethod == AuthMethodToken
+		if isToken && !AllowsToken(ginContext.Request.Method, ginContext.FullPath()) {
+			httpx.AbortWithError(ginContext, httpx.ErrForbidden)
+			return
+		}
+
 		// The token scope is checked by workspace.CanAccess, after membership, to keep 401 → 404 → 403.
 		ginContext.Set(principalKey, principal)
-	}
-}
-
-// RequireSession refuses tokens: account, token and workspace management are for the browser only.
-func RequireSession() gin.HandlerFunc {
-	return func(ginContext *gin.Context) {
-		if GetPrincipal(ginContext).AuthMethod != AuthMethodSession {
-			httpx.AbortWithError(ginContext, httpx.ErrForbidden)
-		}
 	}
 }
 
@@ -59,7 +57,7 @@ func (handler *Handler) resolvePrincipal(ginContext *gin.Context) (Principal, er
 
 	header := ginContext.GetHeader("Authorization")
 	if header != "" {
-		token, ok := strings.CutPrefix(header, "Bearer ")
+		token, ok := parseBearer(header)
 		if !ok {
 			return Principal{}, errUnauthenticated
 		}
@@ -95,6 +93,19 @@ func (handler *Handler) isTrustedOrigin(ginContext *gin.Context, origin string) 
 	parsed, err := url.Parse(origin)
 
 	return err == nil && parsed.Host == ginContext.Request.Host
+}
+
+// parseBearer reads `Authorization: Bearer <token>`. The scheme name is case-insensitive (RFC 7235), so "bearer"
+// and "BEARER" work too.
+func parseBearer(header string) (string, bool) {
+	scheme, token, found := strings.Cut(header, " ")
+	if !found || !strings.EqualFold(scheme, "Bearer") {
+		return "", false
+	}
+
+	token = strings.TrimSpace(token)
+
+	return token, token != ""
 }
 
 func isReadMethod(method string) bool {

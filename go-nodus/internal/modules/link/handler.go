@@ -31,7 +31,8 @@ func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 // @Tags		link
 // @Param		id	path		string	true	"Doc ID"	format(uuid)
 // @Success	200	{object}	httpx.SuccessBody{data=[]heading}
-// @Failure	404	{object}	httpx.ErrorBody
+// @Failure	401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/docs/{id}/headings [get]
 func (handler *Handler) getDocHeadings(ginContext *gin.Context) {
 	headings, err := handler.service.GetHeadings(
@@ -52,7 +53,8 @@ func (handler *Handler) getDocHeadings(ginContext *gin.Context) {
 // @Tags		link
 // @Param		id	path		string	true	"Doc ID"	format(uuid)
 // @Success	200	{object}	httpx.SuccessBody{data=docLinks}
-// @Failure	404	{object}	httpx.ErrorBody
+// @Failure	401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/docs/{id}/links [get]
 func (handler *Handler) getDocLinks(ginContext *gin.Context) {
 	links, err := handler.service.GetDocLinks(
@@ -74,7 +76,8 @@ func (handler *Handler) getDocLinks(ginContext *gin.Context) {
 // @Param		workspaceId	path		string	true	"Workspace ID"	format(uuid)
 // @Param		q			query		string	false	"Text contained in the title"
 // @Success	200			{object}	httpx.SuccessBody{data=[]titleSuggestion}
-// @Failure	404			{object}	httpx.ErrorBody
+// @Failure	401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/workspaces/{workspaceId}/docs/autocomplete [get]
 func (handler *Handler) autocompleteTitles(ginContext *gin.Context) {
 	suggestions, err := handler.service.AutocompleteTitles(

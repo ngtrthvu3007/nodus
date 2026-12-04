@@ -11,9 +11,16 @@ import (
 	"go-nodus/internal/config"
 )
 
-// @title		Nodus API
-// @version	0.1
-// @BasePath	/
+// @title						Nodus API
+// @version					0.1
+// @BasePath					/
+// @description				Browser session: sign in with POST /auth/login on this page; the browser then sends the
+// @description				nodus_session cookie by itself (Swagger 2.0 cannot declare a cookie, so it has no Authorize
+// @description				button). Tools: Authorize with "Bearer nod_…", which only the routes marked with a lock accept.
+// @securityDefinitions.apikey	BearerAuth
+// @in							header
+// @name						Authorization
+// @description				Personal access token, as "Bearer nod_…" (create one with POST /tokens).
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

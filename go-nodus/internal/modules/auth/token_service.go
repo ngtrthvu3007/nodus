@@ -22,8 +22,9 @@ var (
 	errInvalidTokenName = httpx.NewError(http.StatusBadRequest, "invalid_params", "Name must be 1-100 characters")
 )
 
-// CreateToken asks for the password again before making a token.
-// The response is the only place the token appears; only its SHA-256 is stored.
+// CreateToken asks for the password again before making a token, and limits how often it can be tried per user, so a
+// stolen session cannot guess the password here. The response is the only place the token appears; only its SHA-256
+// is stored.
 func (service *Service) CreateToken(
 	ctx context.Context,
 	userID uuid.UUID,
@@ -36,10 +37,17 @@ func (service *Service) CreateToken(
 		return createdTokenResponse{}, errInvalidTokenName
 	}
 
-	err := checkUserPassword(database, userID, request.Password)
+	limitKey := userID.String()
+	if !service.limiters.ReauthPerUser.Attempt(limitKey) {
+		return createdTokenResponse{}, httpx.ErrRateLimited
+	}
+
+	err := service.checkUserPassword(ctx, userID, normalizePassword(request.Password))
 	if err != nil {
 		return createdTokenResponse{}, err
 	}
+
+	service.limiters.ReauthPerUser.Reset(limitKey)
 
 	token := generateToken()
 	record := db.PersonalAccessToken{
@@ -121,10 +129,7 @@ func (service *Service) ResolveToken(ctx context.Context, token string) (Princip
 
 	now := time.Now()
 	if record.LastUsedAt == nil || now.Sub(*record.LastUsedAt) > lastUsedWriteInterval {
-		err = database.Model(&db.PersonalAccessToken{}).Where("id = ?", record.ID).Update("last_used_at", now).Error
-		if err != nil {
-			return Principal{}, err
-		}
+		touchLastUsed(ctx, database.Model(&db.PersonalAccessToken{}).Where("id = ?", record.ID), now)
 	}
 
 	return Principal{UserID: record.UserID, AuthMethod: AuthMethodToken, Scope: record.Scope}, nil
@@ -132,8 +137,8 @@ func (service *Service) ResolveToken(ctx context.Context, token string) (Princip
 
 // checkUserPassword re-authenticates a signed-in user. A wrong password is 403, not 401,
 // so the frontend does not take it for an ended session.
-func checkUserPassword(database *gorm.DB, userID uuid.UUID, password string) error {
-	user, err := httpx.FindByID[db.User](database, userID, errUnauthenticated)
+func (service *Service) checkUserPassword(ctx context.Context, userID uuid.UUID, password string) error {
+	user, err := httpx.FindByID[db.User](service.db.WithContext(ctx), userID, errUnauthenticated)
 	if err != nil {
 		return err
 	}
@@ -142,7 +147,7 @@ func checkUserPassword(database *gorm.DB, userID uuid.UUID, password string) err
 		return errInvalidPassword
 	}
 
-	ok, err := verifyPassword(password, *user.PasswordHash)
+	ok, err := service.hasher.verify(ctx, password, *user.PasswordHash)
 	if err != nil {
 		return err
 	}

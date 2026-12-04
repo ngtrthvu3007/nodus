@@ -1,6 +1,6 @@
 # ADR-002 — Cơ chế xác thực
 
-> Trạng thái: **Đã chốt** — 2026-11-07 (chuyển từ [[FRD-account]]; quyết định gốc ở [[ADR-001-tech-stack]]). Cập nhật 2026-11-21: kiểm tra `Origin` cả ở route public, kiểm tra scope của PAT trong `canAccess`, xóa workspace cascade. Cập nhật 2026-12-03: workspace cá nhân không xóa được, không thêm member (NOD-90). Yêu cầu người dùng thấy xem [[FRD-account]].
+> Trạng thái: **Đã chốt** — 2026-11-07 (chuyển từ [[FRD-account]]; quyết định gốc ở [[ADR-001-tech-stack]]). Cập nhật 2026-11-21: kiểm tra `Origin` cả ở route public, kiểm tra scope của PAT trong `canAccess`, xóa workspace cascade. Cập nhật 2026-12-01 (hardening sau PR #20): PAT bị chặn mặc định, ngưỡng rate limit, trusted proxies, giới hạn argon2 chạy song song, job dọn session. Cập nhật 2026-12-03: workspace cá nhân không xóa được, không thêm member (NOD-90). Yêu cầu người dùng thấy xem [[FRD-account]].
 
 ## Quyết định
 
@@ -15,11 +15,23 @@
 ## Quy tắc
 
 - Auth middleware quy mọi loại thông tin xác thực về một `Principal` (`userId`, `scopes`, `authMethod`); handler chỉ làm việc với `Principal`.
-- Token sinh từ nguồn ngẫu nhiên an toàn (≥ 32 byte), chỉ lưu bản băm SHA-256 (đã ngẫu nhiên nên không cần băm chậm; mỗi request đều phải tra token). `last_used_at` của session và PAT chỉ ghi khi lần ghi trước cách quá 1 phút.
-- Mật khẩu băm bằng **argon2id** (khởi điểm `m=19MiB, t=2, p=1` theo OWASP), lưu dạng PHC string (`$argon2id$v=19$m=…,t=…,p=…$salt$hash`) để đổi tham số sau này không làm hỏng hash cũ. `users.password_hash` nullable cho tài khoản chỉ đăng nhập bằng OAuth. Mật khẩu 12–64 ký tự, không ép quy tắc thành phần, chặn danh sách mật khẩu phổ biến (list nhúng trong code); sai → `400 invalid_params`.
-- Phân quyền theo `Principal`: PAT chỉ gọi API docs và `GET /workspaces`; `/auth/*`, `/me`, `/tokens`, quản lý workspace và member chỉ nhận session (kiểm tra bằng `authMethod`, PAT → `403 forbidden`). Thứ tự lỗi `401` → `404` → `403` xem [[FRD-account]]; vì thế scope của PAT không kiểm tra ở auth middleware mà trong `canAccess`, sau bước membership (xem dưới).
-- Rate limit lưu trong bộ nhớ (hiện chỉ chạy một instance; chuyển sang kho dùng chung khi chạy nhiều instance): đăng nhập sai theo email và IP; thêm member có limiter riêng để chống dò email.
-- Đăng nhập xong luôn cấp session mới (chống session fixation).
+- Token sinh từ nguồn ngẫu nhiên an toàn (≥ 32 byte), chỉ lưu bản băm SHA-256 (đã ngẫu nhiên nên không cần băm chậm; mỗi request đều phải tra token). `last_used_at` của session và PAT chỉ ghi khi lần ghi trước cách quá 1 phút; ghi lỗi thì log rồi bỏ qua, request vẫn thành công. Header `Authorization`: tên scheme `Bearer` không phân biệt hoa thường (RFC 7235).
+- Mật khẩu băm bằng **argon2id** (khởi điểm `m=19MiB, t=2, p=1` theo OWASP), lưu dạng PHC string (`$argon2id$v=19$m=…,t=…,p=…$salt$hash`) để đổi tham số sau này không làm hỏng hash cũ. `users.password_hash` nullable cho tài khoản chỉ đăng nhập bằng OAuth. Mật khẩu 12–64 ký tự, không ép quy tắc thành phần, chặn danh sách mật khẩu phổ biến (list nhúng trong code); sai → `400 invalid_params`. Mật khẩu chuẩn hóa **NFC** trước khi kiểm tra và băm (đăng ký, đăng nhập, xác thực lại). Tối đa **4** lần argon2 chạy cùng lúc (mỗi lần 19 MiB); lần thứ 5 chờ slot trống hoặc bỏ cuộc theo context của request.
+- Đăng nhập với email không tồn tại (hoặc tài khoản không có mật khẩu) vẫn chạy argon2 trên một hash giả, để thời gian phản hồi không cho biết email nào đã có tài khoản.
+- Phân quyền theo `Principal`: **PAT bị chặn mặc định**. Chỉ các route trong danh sách `tokenRoutes` (module `auth`: API docs và `GET /workspaces`) nhận PAT; mọi route khác trả `403 forbidden` cho PAT, nên route mới quên khai báo thì đóng với PAT (fail closed). Thứ tự lỗi `401` → `404` → `403` xem [[FRD-account]]; vì thế scope của PAT không kiểm tra ở auth middleware mà trong `canAccess`, sau bước membership (xem dưới).
+- Rate limit lưu trong bộ nhớ (hiện chỉ chạy một instance; chuyển sang kho dùng chung khi chạy nhiều instance), **cửa sổ cố định** (fixed window). Mọi lần thử đều được đếm (đếm và kiểm tra trong một thao tác, request song song không vượt được ngưỡng); thành công thì reset bộ đếm của chính key đó (email, user). Theo IP thì không reset: đăng nhập thành công chỉ hoàn lại đúng lượt của nó, nên nhiều user sau cùng một NAT không bị chặn vì các lần đăng nhập đúng, còn các lần sai vẫn được giữ. Đăng nhập kiểm tra IP trước: IP đã bị chặn thì không đếm theo email.
+
+  | Limiter | Ngưỡng |
+  | --- | --- |
+  | Đăng nhập theo email | 5 lần / 15 phút |
+  | Đăng nhập theo IP | 20 lần / 15 phút |
+  | Đăng ký theo IP | 10 lần / giờ |
+  | Sai mật khẩu khi tạo PAT, theo user | 5 lần / 15 phút |
+  | Thêm member, theo owner (chống dò email) | 20 lần / 15 phút |
+
+  Quá ngưỡng → `429 rate_limited`.
+- IP của client: API mặc định **không tin proxy nào** (bỏ qua `X-Forwarded-For`), nên client không tự đổi được IP để né limiter theo IP. Chạy sau reverse proxy thì khai báo địa chỉ proxy trong `TRUSTED_PROXIES`; nếu không, mọi client trông như cùng một IP.
+- Đăng nhập xong luôn cấp session mới (chống session fixation), và xóa session cũ mà cookie của trình duyệt đang giữ. `sessions.user_agent` cắt còn 255 ký tự. Session hết hạn hoặc quá 14 ngày không dùng bị xóa khi user đăng nhập lại, và bởi job chạy mỗi giờ (index `sessions.expires_at`).
 - CSRF: `SameSite=Lax` + kiểm tra `Origin` cho mọi request thay đổi dữ liệu, **kể cả route public** (`/auth/login`, `/auth/register`, chống login CSRF): chỉ nhận `ALLOWED_ORIGIN` hoặc chính host của API (Swagger UI); request không có `Origin` (curl, MCP, script) đi qua. Kiểm tra nằm trong auth middleware, không dựa vào lớp CORS; FE và BE cùng site (`app.` / `api.` cùng tên miền).
 - Xác thực lại cho thao tác nhạy cảm: đổi mật khẩu, gắn/gỡ phương thức đăng nhập, xóa tài khoản, tạo PAT.
 - Nhật ký bảo mật: đăng nhập, đăng xuất, tạo/thu hồi PAT, đổi mật khẩu (chưa làm ở lõi tài khoản, làm sau).

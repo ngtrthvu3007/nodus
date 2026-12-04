@@ -66,6 +66,10 @@ docker compose --profile app up -d --build   # build image và chạy API: http:
 
 Bật cùng API: chạy `make dev` rồi mở **http://localhost:8080/swagger/index.html** (cổng theo `PORT`; URL cũng được log khi API khởi động). Bấm **Try it out** để gọi thử từng route. Đăng ký một tài khoản, workspace Personal được tạo sẵn; lấy id từ `GET /me`.
 
+- **Session (cookie):** gọi `POST /auth/register` hoặc `POST /auth/login` ngay trên trang Swagger, trình duyệt tự gửi cookie `nodus_session` cho các route sau. Swagger 2.0 không khai báo được cookie nên không có nút Authorize cho session.
+- **PAT (Bearer):** tạo token bằng `POST /tokens`, bấm **Authorize** và nhập `Bearer nod_…`. Chỉ các route có biểu tượng ổ khóa (API docs và `GET /workspaces`) nhận PAT; route khác trả `403`.
+- **Safari và `http://localhost`:** cookie `nodus_session` có cờ `Secure`. Chrome và Firefox chấp nhận cookie `Secure` trên `http://localhost`, Safari thì không, nên trên Safari đăng nhập xong vẫn bị `401`. Khi dev, dùng Chrome hoặc Firefox (hoặc chạy API qua HTTPS).
+
 Sau khi sửa route, request hoặc response type, sinh lại docs rồi commit `internal/apidocs/` (file sinh ra, không sửa tay):
 
 ```bash
@@ -83,6 +87,7 @@ Mỗi handler cần annotation `@Summary`, `@Tags`, `@Param`, `@Success`, `@Fail
 | `DATABASE_URL` | API kết nối DB |
 | `PORT` | Mặc định `8080` |
 | `ALLOWED_ORIGIN` | Frontend gọi API (`http://localhost:4000`) |
+| `TRUSTED_PROXIES` | Không bắt buộc. Danh sách IP hoặc CIDR của reverse proxy, cách nhau bởi dấu phẩy, mà API tin header `X-Forwarded-For`. Để trống (mặc định): không tin proxy nào, IP client là IP của kết nối. Chạy sau proxy mà không khai báo thì mọi client chung một IP, và giới hạn đăng nhập theo IP áp cho tất cả |
 | `GIN_MODE=release` | Production |
 
 ## Schema changes

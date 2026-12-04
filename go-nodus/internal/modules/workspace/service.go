@@ -82,7 +82,7 @@ func (service *Service) Rename(
 ) (auth.WorkspaceSummary, error) {
 	database := service.db.WithContext(ctx)
 
-	err := checkOwner(database, workspaceID, userID)
+	err := checkWorkspaceOwner(database, workspaceID, userID)
 	if err != nil {
 		return auth.WorkspaceSummary{}, err
 	}
@@ -92,7 +92,7 @@ func (service *Service) Rename(
 		return auth.WorkspaceSummary{}, err
 	}
 
-	isPersonal, err := getIsPersonal(database, workspaceID)
+	isPersonalWorkspace, err := getIsPersonalWorkspace(database, workspaceID)
 	if err != nil {
 		return auth.WorkspaceSummary{}, err
 	}
@@ -102,7 +102,12 @@ func (service *Service) Rename(
 		return auth.WorkspaceSummary{}, err
 	}
 
-	return auth.WorkspaceSummary{ID: workspaceID, Name: name, Role: auth.RoleOwner, IsPersonal: isPersonal}, nil
+	return auth.WorkspaceSummary{
+		ID:                  workspaceID,
+		Name:                name,
+		Role:                auth.RoleOwner,
+		IsPersonalWorkspace: isPersonalWorkspace,
+	}, nil
 }
 
 // Delete removes the workspace and, through the foreign keys, every folder, doc, link and member in it.
@@ -110,12 +115,12 @@ func (service *Service) Rename(
 // user keeps a place for their docs.
 func (service *Service) Delete(ctx context.Context, userID uuid.UUID, workspaceID uuid.UUID) error {
 	return service.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		err := checkOwner(tx, workspaceID, userID)
+		err := checkWorkspaceOwner(tx, workspaceID, userID)
 		if err != nil {
 			return err
 		}
 
-		err = checkNotPersonal(tx, workspaceID)
+		err = checkNotPersonalWorkspace(tx, workspaceID)
 		if err != nil {
 			return err
 		}
@@ -124,21 +129,21 @@ func (service *Service) Delete(ctx context.Context, userID uuid.UUID, workspaceI
 	})
 }
 
-// Call after checkOwner, so an outsider still gets 404 and learns nothing about the workspace.
-func checkNotPersonal(tx *gorm.DB, workspaceID uuid.UUID) error {
-	isPersonal, err := getIsPersonal(tx, workspaceID)
+// Call after checkWorkspaceOwner, so an outsider still gets 404 and learns nothing about the workspace.
+func checkNotPersonalWorkspace(tx *gorm.DB, workspaceID uuid.UUID) error {
+	isPersonalWorkspace, err := getIsPersonalWorkspace(tx, workspaceID)
 	if err != nil {
 		return err
 	}
 
-	if isPersonal {
+	if isPersonalWorkspace {
 		return errPersonalWorkspace
 	}
 
 	return nil
 }
 
-func getIsPersonal(tx *gorm.DB, workspaceID uuid.UUID) (bool, error) {
+func getIsPersonalWorkspace(tx *gorm.DB, workspaceID uuid.UUID) (bool, error) {
 	var workspace db.Workspace
 	err := tx.Select("personal_for_user_id").Where("id = ?", workspaceID).Take(&workspace).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

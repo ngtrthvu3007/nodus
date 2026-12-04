@@ -18,7 +18,7 @@ import (
 	"go-nodus/internal/httpx"
 )
 
-// The access matrix of NOD-63, through the real wiring (modules) and HTTP.
+// The access matrix of NOD-63, through the real wiring (buildModules) and HTTP.
 // It needs a migrated Postgres: TEST_DATABASE_URL=<url> go test ./cmd/api
 // Each test runs in a transaction that is rolled back, so nothing is left in the database.
 
@@ -34,7 +34,7 @@ func TestMain(m *testing.M) {
 
 type testAPI struct {
 	t      *testing.T
-	router http.Handler
+	router *gin.Engine
 }
 
 // credential is the header a client sends: a session cookie or a Bearer token.
@@ -44,10 +44,10 @@ type credential struct {
 }
 
 type testWorkspace struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Role       string `json:"role"`
-	IsPersonal bool   `json:"isPersonal"`
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Role                string `json:"role"`
+	IsPersonalWorkspace bool   `json:"isPersonal"`
 }
 
 type testUser struct {
@@ -82,9 +82,9 @@ func newTestAPI(t *testing.T) *testAPI {
 		}
 	})
 
-	authenticate, apiModules := modules(tx, testOrigin)
+	built := buildModules(tx, testOrigin)
 
-	return &testAPI{t: t, router: httpx.NewRouter(testOrigin, authenticate, apiModules...)}
+	return &testAPI{t: t, router: httpx.NewRouter(testOrigin, built.authenticate, built.modules...)}
 }
 
 func (api *testAPI) send(method string, path string, who credential, body any) *httptest.ResponseRecorder {
@@ -423,7 +423,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 
 	created := decode[testWorkspace](t, api.expect(
 		api.send(http.MethodPost, "/workspaces", alice.session, map[string]any{"name": "  Team  "}), http.StatusCreated, ""))
-	if created.Name != "Team" || created.Role != "owner" || created.IsPersonal {
+	if created.Name != "Team" || created.Role != "owner" || created.IsPersonalWorkspace {
 		t.Fatalf("created = %+v, want Team owned by alice, not personal", created)
 	}
 
@@ -455,7 +455,7 @@ func TestPersonalWorkspace(t *testing.T) {
 	personalPath := "/workspaces/" + alice.workspace
 
 	workspaces := api.listWorkspaces(alice.session)
-	if len(workspaces) != 1 || !workspaces[0].IsPersonal || workspaces[0].Role != "owner" {
+	if len(workspaces) != 1 || !workspaces[0].IsPersonalWorkspace || workspaces[0].Role != "owner" {
 		t.Fatalf("GET /me after register = %+v, want one personal workspace owned by alice", workspaces)
 	}
 
@@ -466,7 +466,7 @@ func TestPersonalWorkspace(t *testing.T) {
 	// It can still be renamed.
 	renamed := decode[testWorkspace](t, api.expect(
 		api.send(http.MethodPatch, personalPath, alice.session, map[string]any{"name": "Alice"}), http.StatusOK, ""))
-	if renamed.Name != "Alice" || !renamed.IsPersonal {
+	if renamed.Name != "Alice" || !renamed.IsPersonalWorkspace {
 		t.Fatalf("renamed = %+v, want Alice, still personal", renamed)
 	}
 
@@ -475,7 +475,7 @@ func TestPersonalWorkspace(t *testing.T) {
 
 	team := api.createWorkspace(alice, "Team")
 	workspaces = api.listWorkspaces(alice.session)
-	isTeamListed := len(workspaces) == 2 && workspaces[1].ID == team && !workspaces[1].IsPersonal
+	isTeamListed := len(workspaces) == 2 && workspaces[1].ID == team && !workspaces[1].IsPersonalWorkspace
 	if !isTeamListed || workspaces[0].ID != alice.workspace {
 		t.Fatalf("GET /me = %+v, want the personal workspace, then Team not personal", workspaces)
 	}

@@ -53,22 +53,19 @@ func (service *Service) AddMember(
 ) (memberResponse, error) {
 	database := service.db.WithContext(ctx)
 
-	err := checkOwner(database, workspaceID, userID)
+	err := checkWorkspaceOwner(database, workspaceID, userID)
 	if err != nil {
 		return memberResponse{}, err
 	}
 
-	err = checkNotPersonal(database, workspaceID)
+	err = checkNotPersonalWorkspace(database, workspaceID)
 	if err != nil {
 		return memberResponse{}, err
 	}
 
-	limitKey := userID.String()
-	if service.memberLimiter.IsBlocked(limitKey) {
+	if !service.memberLimiter.Attempt(userID.String()) {
 		return memberResponse{}, httpx.ErrRateLimited
 	}
-
-	service.memberLimiter.Hit(limitKey)
 
 	var user db.User
 	err = database.Select("id", "email").Where("email = ?", auth.NormalizeEmail(request.Email)).Take(&user).Error
@@ -114,7 +111,7 @@ func (service *Service) ChangeRole(
 			return err
 		}
 
-		err = checkOwner(tx, workspaceID, userID)
+		err = checkWorkspaceOwner(tx, workspaceID, userID)
 		if err != nil {
 			return err
 		}

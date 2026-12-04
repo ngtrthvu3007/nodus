@@ -15,7 +15,8 @@ import (
 // @Param		files		formData	[]file	true	"1-20 .md files, up to 1 MB each"
 // @Param		parentId	formData	string	false	"Folder or doc ID; leave out for the root"
 // @Success	200			{object}	httpx.SuccessBody{data=importDocsResponse}
-// @Failure	400,404		{object}	httpx.ErrorBody
+// @Failure	400,401,403,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/workspaces/{workspaceId}/docs/import [post]
 func (handler *Handler) importDocs(ginContext *gin.Context) {
 	result, err := handler.service.Import(
