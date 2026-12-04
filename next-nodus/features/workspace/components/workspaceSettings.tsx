@@ -11,7 +11,7 @@ const SECTION_TITLE_CLASS = "mb-3 text-ui font-semibold";
 // Owner only: rename the workspace, or delete it with everything inside. A Personal workspace cannot be deleted.
 export const WorkspaceSettings = ({ workspace }: { workspace: WorkspaceSummary }) => {
   const form = useRenameWorkspaceForm(workspace);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   return (
     <>
@@ -42,11 +42,15 @@ export const WorkspaceSettings = ({ workspace }: { workspace: WorkspaceSummary }
           </h2>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-error px-4 py-3">
             <p className="text-ui text-fg-muted">Deletes every folder, doc and link in this workspace.</p>
-            <Button danger onClick={() => setIsDeleting(true)}>
+            <Button danger onClick={() => setIsDeleteDialogOpen(true)}>
               Delete workspace
             </Button>
           </div>
-          <DeleteWorkspaceDialog workspace={workspace} open={isDeleting} onClose={() => setIsDeleting(false)} />
+          <DeleteWorkspaceDialog
+            workspace={workspace}
+            open={isDeleteDialogOpen}
+            onClose={() => setIsDeleteDialogOpen(false)}
+          />
         </section>
       )}
     </>
