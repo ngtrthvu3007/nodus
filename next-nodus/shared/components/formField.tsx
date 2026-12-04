@@ -1,13 +1,14 @@
 "use client";
 
+import { Form } from "antd";
 import { useId, type ReactNode } from "react";
 
-// What the input needs to be tied to its label and to the note under it; spread it on an antd Input or Select.
+// Ties the input to its label and to the note under it; spread it on an antd Input or Select. Form.Item adds these
+// only to a field it manages through `name`, which ours never are.
 export type FormFieldControl = {
   id: string;
   "aria-invalid": boolean;
   "aria-describedby": string | undefined;
-  status: "error" | undefined;
 };
 
 type FormFieldProps = {
@@ -21,28 +22,23 @@ type FormFieldProps = {
   children: (control: FormFieldControl) => ReactNode;
 };
 
-// A labelled field: a screen reader announces the field as invalid and reads its error (or hint) with it.
+// A labelled field on antd Form.Item, which also gives the input its red border on error.
 export const FormField = ({ label, isLabelHidden, error, hint, className = "", children }: FormFieldProps) => {
   const id = useId();
   const noteId = `${id}-note`;
   const note = error ?? hint;
 
   return (
-    <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className={isLabelHidden ? "sr-only" : "text-ui-sm font-medium"}>
-        {label}
-      </label>
-      {children({
-        id,
-        "aria-invalid": Boolean(error),
-        "aria-describedby": note ? noteId : undefined,
-        status: error ? "error" : undefined,
-      })}
-      {note && (
-        <p id={noteId} className={`text-ui-sm ${error ? "text-error" : "text-fg-subtle"}`}>
-          {note}
-        </p>
-      )}
-    </div>
+    <Form.Item
+      layout="vertical"
+      label={label}
+      htmlFor={id}
+      // sr-only on the label column, not only its text, so a hidden label leaves no empty space above the input.
+      labelCol={isLabelHidden ? { className: "sr-only" } : undefined}
+      validateStatus={error ? "error" : undefined}
+      help={note && <span id={noteId}>{note}</span>}
+      className={`mb-0 ${className}`}>
+      {children({ id, "aria-invalid": Boolean(error), "aria-describedby": note ? noteId : undefined })}
+    </Form.Item>
   );
 };

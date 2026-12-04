@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
+import { API_ERROR_CODE } from "@/shared/constants";
 import { useToast } from "@/shared/hooks";
 import { toFieldErrors } from "@/shared/libs/fieldErrors";
+import { ApiError } from "@/shared/libs/httpClient";
 import { AUTH_MODE, type AuthMode } from "../lib/authMode";
 import { useSignIn } from "./useAuthMutations";
 
@@ -22,8 +24,13 @@ const SCHEMAS = {
 
 type FieldErrors = { email?: string; password?: string };
 
-// API errors (wrong password, email taken, too many attempts) show in a toast, like every other form; their message
-// is written for people. Field errors stay under their field.
+// On register the email and length are already checked here, so the API's invalid_params is a password it refuses
+// (a common one): shown under the field so it stays visible while the user changes it.
+const isRejectedPassword = (mode: AuthMode, error: unknown): error is ApiError =>
+  mode === AUTH_MODE.register && error instanceof ApiError && error.code === API_ERROR_CODE.invalidParams;
+
+// Other API errors (wrong password, email taken, too many attempts) show in a toast, like every other form; their
+// message is written for people. Field errors stay under their field.
 export const useAuthForm = (mode: AuthMode) => {
   const toast = useToast();
   const mutation = useSignIn(mode);
@@ -31,6 +38,15 @@ export const useAuthForm = (mode: AuthMode) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const showApiError = (error: unknown) => {
+    if (isRejectedPassword(mode, error)) {
+      setFieldErrors({ password: error.message });
+      return;
+    }
+
+    toast.error(error);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -42,7 +58,7 @@ export const useAuthForm = (mode: AuthMode) => {
     }
 
     setFieldErrors({});
-    mutation.mutate(result.data, { onError: toast.error });
+    mutation.mutate(result.data, { onError: showApiError });
   };
 
   const onEmailChange = (value: string) => {
