@@ -50,6 +50,7 @@ definitions:
   auth.loginRequest:
     properties:
       email:
+        maxLength: 254
         type: string
       password:
         type: string

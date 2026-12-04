@@ -2,6 +2,7 @@
 package httpx
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,8 @@ import (
 
 // HeaderContentDisposition names the downloaded file; CORS exposes it so the web app can read the name.
 const HeaderContentDisposition = "Content-Disposition"
+
+const statusClientClosedRequest = 499
 
 type Module interface {
 	RegisterRoutes(router gin.IRouter)
@@ -114,6 +117,14 @@ func handleErrors() gin.HandlerFunc {
 		var apiErr *Error
 		if errors.As(err, &apiErr) {
 			writeErrorResponse(ginContext, apiErr.Status, apiErr.Code, apiErr.Message, apiErr.Data)
+			return
+		}
+
+		// The client went away (for instance while waiting for an argon2 slot): not a server error, and nobody reads
+		// the answer. 499 is nginx's "client closed request".
+		isClientGone := errors.Is(err, context.Canceled) && ginContext.Request.Context().Err() != nil
+		if isClientGone {
+			ginContext.Status(statusClientClosedRequest)
 			return
 		}
 

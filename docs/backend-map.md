@@ -108,7 +108,7 @@ flowchart LR
 | GET | `/health` | `httpx` | |
 | GET | `/swagger/index.html` | `cmd/api` | Giao diện Swagger; URL cũng được log khi API khởi động |
 | POST | `/auth/register` | `auth` | Public. Tạo user + workspace `Personal` (owner) + session trong 1 transaction, set cookie `nodus_session` → `201 { id, email }`; trùng email → `409 email_taken`; quá 10 lần / giờ theo IP → `429 rate_limited` — [[FRD-account]] |
-| POST | `/auth/login` | `auth` | Public. Sai email hoặc mật khẩu → `401 invalid_credentials`; quá giới hạn (5 lần thử / 15 phút theo email, 20 theo IP) → `429 rate_limited`; email không tồn tại vẫn chạy argon2 trên hash giả (cùng thời gian phản hồi); luôn cấp session mới và xóa session cũ trong cookie |
+| POST | `/auth/login` | `auth` | Public. Sai email hoặc mật khẩu → `401 invalid_credentials`; quá giới hạn (5 lần thử / 15 phút theo email, 20 theo IP; lần thành công không tính vào IP) → `429 rate_limited`; email không tồn tại vẫn chạy argon2 trên hash giả (cùng thời gian phản hồi); luôn cấp session mới và xóa session cũ trong cookie |
 | POST | `/auth/logout`, `/auth/logout-all` | `auth` | Session. Xóa session hiện tại / mọi session của user (PAT giữ nguyên) → `204` |
 | GET | `/me` | `auth` | Session. `{ id, email, workspaces: [{ id, name, role }] }` — trùng dữ liệu với `GET /workspaces` (chấp nhận), FE phải invalidate cả hai khi workspace hoặc member đổi |
 | GET, POST | `/tokens` | `auth` | Session. GET: danh sách PAT chưa thu hồi; POST `{ name, scope, password }` → `201`, token `nod_…` chỉ có trong response này; sai mật khẩu → `403 invalid_password`; quá 5 lần thử / 15 phút mỗi user → `429 rate_limited` |

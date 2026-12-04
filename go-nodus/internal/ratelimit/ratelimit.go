@@ -61,6 +61,25 @@ func (limiter *Limiter) Reset(key string) {
 	delete(limiter.windows, key)
 }
 
+// Refund gives back one attempt of key, so only failures count; unlike Reset, the other attempts are kept.
+func (limiter *Limiter) Refund(key string) {
+	limiter.mutex.Lock()
+	defer limiter.mutex.Unlock()
+
+	current, ok := limiter.windows[key]
+	if !ok {
+		return
+	}
+
+	current.count--
+	if current.count <= 0 {
+		delete(limiter.windows, key)
+		return
+	}
+
+	limiter.windows[key] = current
+}
+
 // sweepIfDue drops expired windows once per period (or sooner when the map is large), not on every attempt.
 func (limiter *Limiter) sweepIfDue(now time.Time) {
 	sinceLastSweep := now.Sub(limiter.lastSweep)

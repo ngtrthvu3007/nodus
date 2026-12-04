@@ -43,6 +43,35 @@ func TestAttempt(t *testing.T) {
 	}
 }
 
+// Refund gives back one attempt only, never more than were counted.
+func TestRefund(t *testing.T) {
+	limiter, _ := newTestLimiter(2, time.Minute)
+
+	limiter.Attempt("a")
+	limiter.Attempt("a")
+	limiter.Refund("a")
+	if !limiter.Attempt("a") {
+		t.Fatal("a refunded attempt must allow one more")
+	}
+
+	if limiter.Attempt("a") {
+		t.Fatal("refund must give back one attempt, not reset the count")
+	}
+
+	limiter.Refund("b")
+	limiter.Refund("b")
+	if _, ok := limiter.windows["b"]; ok {
+		t.Fatal("refunding an unknown key must not add it")
+	}
+
+	limiter.Attempt("c")
+	limiter.Refund("c")
+	limiter.Refund("c")
+	if !limiter.Attempt("c") || !limiter.Attempt("c") || limiter.Attempt("c") {
+		t.Fatal("extra refunds must not raise the limit")
+	}
+}
+
 // Many attempts at the same moment: exactly `limit` of them pass.
 func TestAttemptIsAtomic(t *testing.T) {
 	limiter := New(5, time.Minute)

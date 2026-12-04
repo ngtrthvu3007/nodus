@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -142,6 +143,23 @@ func TestOriginOnPublicRoutes(t *testing.T) {
 				t.Fatalf("%s with Origin %q = %d, want it to reach the handler (400)", path, origin, recorder.Code)
 			}
 		}
+	}
+}
+
+// The email length is checked when the body is read, so no database is needed.
+func TestLoginEmailTooLong(t *testing.T) {
+	router := newTestRouter(NewHandler(&Service{}, testAllowedOrigin))
+	email := strings.Repeat("a", 255-len("@example.test")) + "@example.test"
+	body := `{"email":"` + email + `","password":"whatever"}`
+
+	request := httptest.NewRequest(http.MethodPost, "http://"+testAPIHost+"/auth/login", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("login with a 255-character email = %d, want 400", recorder.Code)
 	}
 }
 

@@ -181,6 +181,52 @@ func TestLoginRateLimit(t *testing.T) {
 		}
 	})
 
+	t.Run("successes do not count for the IP", func(t *testing.T) {
+		service := newTestService(t, newLimiters(100, 2))
+		email := newEmail()
+		registerTestUser(t, service, email)
+
+		for range 3 {
+			_, err := login(service, email, testPassword)
+			if err != nil {
+				t.Fatalf("successful logins past the IP limit: %v, want them not counted", err)
+			}
+		}
+
+		for range 2 {
+			_, _ = login(service, email, "wrong horse battery staple")
+		}
+
+		_, err := login(service, email, testPassword)
+		if !errors.Is(err, httpx.ErrRateLimited) {
+			t.Fatalf("login after the IP's failures = %v, want rate_limited", err)
+		}
+	})
+
+	t.Run("a blocked IP does not count the email", func(t *testing.T) {
+		service := newTestService(t, newLimiters(1, 1))
+		victim := newEmail()
+		registerTestUser(t, service, victim)
+
+		_, _ = login(service, newEmail(), testPassword)
+
+		for range 3 {
+			_, err := login(service, victim, testPassword)
+			if !errors.Is(err, httpx.ErrRateLimited) {
+				t.Fatalf("login from a blocked IP = %v, want rate_limited", err)
+			}
+		}
+
+		otherClient := testClient
+		otherClient.IP = "198.51.100.9"
+
+		request := loginRequest{Email: victim, Password: testPassword}
+		_, err := service.Login(context.Background(), request, otherClient)
+		if err != nil {
+			t.Fatalf("login from another IP: %v; attempts refused by the IP limit must not count for the email", err)
+		}
+	})
+
 	t.Run("success resets the email count", func(t *testing.T) {
 		service := newTestService(t, newLimiters(2, 100))
 		email := newEmail()

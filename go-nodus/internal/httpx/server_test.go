@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +13,37 @@ type clientIPModule struct{}
 
 func (clientIPModule) RegisterRoutes(router gin.IRouter) {
 	router.GET("/ip", func(ginContext *gin.Context) { ginContext.String(http.StatusOK, ginContext.ClientIP()) })
+}
+
+type canceledModule struct{}
+
+func (canceledModule) RegisterRoutes(router gin.IRouter) {
+	router.GET("/canceled", func(ginContext *gin.Context) { _ = ginContext.Error(context.Canceled) })
+}
+
+// A request the client gave up on is not a server error; context.Canceled from elsewhere still is.
+func TestCanceledRequest(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	noAuth := func(*gin.Context) {}
+	router := NewRouter("http://app.test", noAuth, canceledModule{})
+
+	requestContext, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	request := httptest.NewRequest(http.MethodGet, "/canceled", nil).WithContext(requestContext)
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+
+	if recorder.Code != statusClientClosedRequest {
+		t.Fatalf("canceled request = %d, want %d", recorder.Code, statusClientClosedRequest)
+	}
+
+	recorder = httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/canceled", nil))
+
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("context.Canceled on a live request = %d, want 500", recorder.Code)
+	}
 }
 
 // A client cannot choose the IP the per-IP limits count: X-Forwarded-For is ignored unless a proxy is trusted.

@@ -101,16 +101,19 @@ func (service *Service) Register(ctx context.Context, request registerRequest, c
 }
 
 // Login answers the same error, in about the same time, for an unknown email and a wrong password.
-// Attempts are counted per email and per IP before the password is checked; past either limit every attempt is
-// refused, and a success resets the email's count.
+// Attempts are counted per IP, then per email, before the password is checked; past either limit every attempt is
+// refused. A success resets the email's count and gives back its IP attempt, so many users behind one NAT are not
+// blocked by their own successful logins.
 func (service *Service) Login(ctx context.Context, request loginRequest, client clientInfo) (signedIn, error) {
 	database := service.db.WithContext(ctx)
 	email := NormalizeEmail(request.Email)
 
-	// Both are counted, even when the first one is already over its limit.
-	isEmailAllowed := service.limiters.LoginPerEmail.Attempt(email)
-	isIPAllowed := service.limiters.LoginPerIP.Attempt(client.IP)
-	if !isEmailAllowed || !isIPAllowed {
+	// A blocked IP adds no email key, so it cannot grow the per-email map with random emails.
+	if !service.limiters.LoginPerIP.Attempt(client.IP) {
+		return signedIn{}, httpx.ErrRateLimited
+	}
+
+	if !service.limiters.LoginPerEmail.Attempt(email) {
 		return signedIn{}, httpx.ErrRateLimited
 	}
 
@@ -120,6 +123,7 @@ func (service *Service) Login(ctx context.Context, request loginRequest, client 
 	}
 
 	service.limiters.LoginPerEmail.Reset(email)
+	service.limiters.LoginPerIP.Refund(client.IP)
 
 	var sessionToken string
 	err = database.Transaction(func(tx *gorm.DB) error {

@@ -1,4 +1,4 @@
-h1:rutEUYODpgXDUAuk/Kx8GsD6MmrGm/9rw7l3X7UgJ50=
+h1:TtDElDObElTHABe5wTNuDcZwuT+kaCJJJlK26XS5+jk=
 20261105084126_baseline.sql h1:bJRWPoio1VEhNPSzys/OXVY10p2b5VxCYSPwUBnjD2s=
 20261107174436_folder_doc_tree.sql h1:rtVYJcCWMzuFdXTJk4zSWm7QwAmY29S68xKvyQremwY=
 20261109134627_wiki_link.sql h1:UsWlKbkQ+TcUjgMs4mRWKv9qNyTge09hmc8PNc/D3Rg=
@@ -7,3 +7,4 @@ h1:rutEUYODpgXDUAuk/Kx8GsD6MmrGm/9rw7l3X7UgJ50=
 20261116095640_accounts.sql h1:6om0+vAjqT99OcP3d9MOpvr1rgmOcVllyDDB+gc+5gQ=
 20261121092902_workspace_access.sql h1:v0KL9aVxGKXFQI8ag+Z5JWcYGGf2A9y/cNA2Ma9spks=
 20261201084047_auth_hardening.sql h1:sxF4JSpgAXQ19hjaSbN6qSM5b1t6tVsVg8Huk4DxmvU=
+20261204082748_add_sessions_last_used_at_index.sql h1:uWrXNnDGHYcga7POd8PewykG23RsfinojJTAZxPi2j8=
