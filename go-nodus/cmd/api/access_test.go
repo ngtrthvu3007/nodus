@@ -18,7 +18,7 @@ import (
 	"go-nodus/internal/httpx"
 )
 
-// The access matrix of NOD-63, through the real wiring (modules) and HTTP.
+// The access matrix of NOD-63, through the real wiring (buildModules) and HTTP.
 // It needs a migrated Postgres: TEST_DATABASE_URL=<url> go test ./cmd/api
 // Each test runs in a transaction that is rolled back, so nothing is left in the database.
 
@@ -34,7 +34,7 @@ func TestMain(m *testing.M) {
 
 type testAPI struct {
 	t      *testing.T
-	router http.Handler
+	router *gin.Engine
 }
 
 // credential is the header a client sends: a session cookie or a Bearer token.
@@ -81,9 +81,9 @@ func newTestAPI(t *testing.T) *testAPI {
 		}
 	})
 
-	authenticate, apiModules := modules(tx, testOrigin)
+	built := buildModules(tx, testOrigin)
 
-	return &testAPI{t: t, router: httpx.NewRouter(testOrigin, authenticate, apiModules...)}
+	return &testAPI{t: t, router: httpx.NewRouter(testOrigin, built.authenticate, built.modules...)}
 }
 
 func (api *testAPI) send(method string, path string, who credential, body any) *httptest.ResponseRecorder {

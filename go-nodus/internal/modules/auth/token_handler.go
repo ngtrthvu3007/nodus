@@ -27,7 +27,7 @@ func (handler *Handler) getTokenList(ginContext *gin.Context) {
 // @Tags		auth
 // @Param		body		body		createTokenRequest	true	"Name, scope and the password again"
 // @Success	201			{object}	httpx.SuccessBody{data=createdTokenResponse}
-// @Failure	400,401,403	{object}	httpx.ErrorBody
+// @Failure	400,401,403,429	{object}	httpx.ErrorBody
 // @Router		/tokens [post]
 func (handler *Handler) issueToken(ginContext *gin.Context) {
 	token, err := handler.service.CreateToken(

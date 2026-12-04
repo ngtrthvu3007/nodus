@@ -12,7 +12,7 @@ type registerRequest struct {
 }
 
 type loginRequest struct {
-	Email    string `json:"email" binding:"required"`
+	Email    string `json:"email" binding:"required,max=254"`
 	Password string `json:"password" binding:"required"`
 }
 
@@ -62,6 +62,8 @@ type createdTokenResponse struct {
 type clientInfo struct {
 	IP        string
 	UserAgent string
+	// The nodus_session cookie the browser already sends, if any: signing in again ends that session.
+	previousSessionToken string
 }
 
 // signedIn is a new session: the user to answer with and the cookie value to set.

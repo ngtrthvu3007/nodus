@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	_ "embed"
@@ -12,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
+	"golang.org/x/text/unicode/norm"
 
 	"go-nodus/internal/httpx"
 )
@@ -124,4 +126,58 @@ func verifyPassword(password string, encodedHash string) (bool, error) {
 	candidate := argon2.IDKey([]byte(password), salt, iterations, memoryKiB, threads, uint32(len(key)))
 
 	return subtle.ConstantTimeCompare(key, candidate) == 1, nil
+}
+
+// normalizePassword makes the same password typed on two keyboards the same bytes: "é" can be one code point or
+// "e" plus an accent (NFD, common on macOS). NFC is applied on register, login and re-authentication alike.
+func normalizePassword(password string) string {
+	return norm.NFC.String(password)
+}
+
+// PasswordHasher runs argon2id at most a few times at once: each run takes 19 MiB, so a burst of logins or
+// registrations cannot run the server out of memory. A caller waits for a free slot, or gives up with its context.
+// It also holds a hash of a random password, to verify against when an email has no account.
+type PasswordHasher struct {
+	slots     chan struct{}
+	dummyHash string
+}
+
+func NewPasswordHasher(maxConcurrent int) *PasswordHasher {
+	return &PasswordHasher{slots: make(chan struct{}, maxConcurrent), dummyHash: hashPassword(generateSecret())}
+}
+
+func (hasher *PasswordHasher) hash(ctx context.Context, password string) (string, error) {
+	release, err := hasher.acquire(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+
+	return hashPassword(password), nil
+}
+
+func (hasher *PasswordHasher) verify(ctx context.Context, password string, encodedHash string) (bool, error) {
+	release, err := hasher.acquire(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+
+	return verifyPassword(password, encodedHash)
+}
+
+// verifyDummy spends the time of a real check, so an unknown email answers as slowly as a wrong password and the
+// response time does not tell which emails have an account.
+func (hasher *PasswordHasher) verifyDummy(ctx context.Context, password string) error {
+	_, err := hasher.verify(ctx, password, hasher.dummyHash)
+	return err
+}
+
+func (hasher *PasswordHasher) acquire(ctx context.Context) (release func(), err error) {
+	select {
+	case hasher.slots <- struct{}{}:
+		return func() { <-hasher.slots }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }

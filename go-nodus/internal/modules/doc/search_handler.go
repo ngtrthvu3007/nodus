@@ -17,7 +17,8 @@ var errInvalidSearch = httpx.NewError(http.StatusBadRequest, "invalid_params", "
 // @Param		limit		query		int		false	"Page size, default 20, max 100"
 // @Param		offset		query		int		false	"Results to skip, default 0"
 // @Success	200			{object}	httpx.SuccessBody{data=searchDocsResponse}
-// @Failure	400,404		{object}	httpx.ErrorBody
+// @Failure	400,401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/workspaces/{workspaceId}/docs [get]
 func (handler *Handler) searchDocs(ginContext *gin.Context) {
 	var request searchDocsRequest

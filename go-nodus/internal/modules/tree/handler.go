@@ -28,6 +28,7 @@ func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 // @Param		workspaceId	path		string	true	"Workspace ID"	format(uuid)
 // @Success	200			{object}	httpx.SuccessBody{data=[]Node}
 // @Failure	401,404		{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/workspaces/{workspaceId}/tree [get]
 func (handler *Handler) getTree(ginContext *gin.Context) {
 	nodes, err := handler.service.GetTree(ginContext.Request.Context(), httpx.GetWorkspaceID(ginContext))

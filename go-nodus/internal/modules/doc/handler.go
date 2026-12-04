@@ -42,7 +42,8 @@ func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 // @Param		workspaceId	path		string				true	"Workspace ID"	format(uuid)
 // @Param		body		body		createDocRequest	true	"Doc"
 // @Success	201			{object}	httpx.SuccessBody{data=docResponse}
-// @Failure	400,404,409	{object}	httpx.ErrorBody
+// @Failure	400,401,403,404,409	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/workspaces/{workspaceId}/docs [post]
 func (handler *Handler) createDoc(ginContext *gin.Context) {
 	doc, err := handler.service.Create(
@@ -63,7 +64,8 @@ func (handler *Handler) createDoc(ginContext *gin.Context) {
 // @Tags		doc
 // @Param		id	path		string	true	"Doc ID"	format(uuid)
 // @Success	200	{object}	httpx.SuccessBody{data=docDetail}
-// @Failure	404	{object}	httpx.ErrorBody
+// @Failure	401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/docs/{id} [get]
 func (handler *Handler) getDoc(ginContext *gin.Context) {
 	doc, err := handler.service.Get(
@@ -85,7 +87,8 @@ func (handler *Handler) getDoc(ginContext *gin.Context) {
 // @Param		id			path		string				true	"Doc ID"	format(uuid)
 // @Param		body		body		updateDocRequest	true	"Content and the version being edited"
 // @Success	200			{object}	httpx.SuccessBody{data=docDetail}
-// @Failure	400,404,409	{object}	httpx.ErrorBody
+// @Failure	400,401,403,404,409	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/docs/{id} [put]
 func (handler *Handler) updateDoc(ginContext *gin.Context) {
 	doc, err := handler.service.Update(
@@ -108,7 +111,8 @@ func (handler *Handler) updateDoc(ginContext *gin.Context) {
 // @Param		id			path		string				true	"Doc ID"	format(uuid)
 // @Param		body		body		renameDocRequest	true	"Title"
 // @Success	200			{object}	httpx.SuccessBody{data=docDetail}
-// @Failure	400,404,409	{object}	httpx.ErrorBody
+// @Failure	400,401,403,404,409	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/docs/{id}/title [patch]
 func (handler *Handler) renameDoc(ginContext *gin.Context) {
 	doc, err := handler.service.Rename(
@@ -131,7 +135,8 @@ func (handler *Handler) renameDoc(ginContext *gin.Context) {
 // @Param		id			path		string				true	"Doc ID"	format(uuid)
 // @Param		body		body		tree.MoveRequest	true	"Target parent and position"
 // @Success	200			{object}	httpx.SuccessBody{data=tree.Moved}
-// @Failure	400,404,409	{object}	httpx.ErrorBody
+// @Failure	400,401,403,404,409	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/docs/{id}/move [patch]
 func (handler *Handler) moveDoc(ginContext *gin.Context) {
 	moved, err := handler.service.Move(
@@ -153,7 +158,8 @@ func (handler *Handler) moveDoc(ginContext *gin.Context) {
 // @Tags		doc
 // @Param		id	path	string	true	"Doc ID"	format(uuid)
 // @Success	204
-// @Failure	404	{object}	httpx.ErrorBody
+// @Failure	401,403,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/docs/{id} [delete]
 func (handler *Handler) deleteDoc(ginContext *gin.Context) {
 	err := handler.service.Delete(

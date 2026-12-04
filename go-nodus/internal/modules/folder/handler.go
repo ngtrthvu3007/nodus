@@ -37,7 +37,8 @@ func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 // @Param		workspaceId	path		string				true	"Workspace ID"	format(uuid)
 // @Param		body		body		createFolderRequest	true	"Folder"
 // @Success	201			{object}	httpx.SuccessBody{data=folderResponse}
-// @Failure	400,404,409	{object}	httpx.ErrorBody
+// @Failure	400,401,403,404,409	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/workspaces/{workspaceId}/folders [post]
 func (handler *Handler) createFolder(ginContext *gin.Context) {
 	folder, err := handler.service.Create(
@@ -58,7 +59,8 @@ func (handler *Handler) createFolder(ginContext *gin.Context) {
 // @Tags		folder
 // @Param		id	path		string	true	"Folder ID"	format(uuid)
 // @Success	200	{object}	httpx.SuccessBody{data=folderDetail}
-// @Failure	404	{object}	httpx.ErrorBody
+// @Failure	401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/folders/{id} [get]
 func (handler *Handler) getFolder(ginContext *gin.Context) {
 	folder, err := handler.service.Get(
@@ -80,7 +82,8 @@ func (handler *Handler) getFolder(ginContext *gin.Context) {
 // @Param		id			path		string				true	"Folder ID"	format(uuid)
 // @Param		body		body		updateFolderRequest	true	"Fields to change"
 // @Success	200			{object}	httpx.SuccessBody{data=folderResponse}
-// @Failure	400,404,409	{object}	httpx.ErrorBody
+// @Failure	400,401,403,404,409	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/folders/{id} [patch]
 func (handler *Handler) updateFolder(ginContext *gin.Context) {
 	folder, err := handler.service.Update(
@@ -103,7 +106,8 @@ func (handler *Handler) updateFolder(ginContext *gin.Context) {
 // @Param		id			path		string				true	"Folder ID"	format(uuid)
 // @Param		body		body		tree.MoveRequest	true	"Target parent and position"
 // @Success	200			{object}	httpx.SuccessBody{data=tree.Moved}
-// @Failure	400,404,409	{object}	httpx.ErrorBody
+// @Failure	400,401,403,404,409	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/folders/{id}/move [patch]
 func (handler *Handler) moveFolder(ginContext *gin.Context) {
 	moved, err := handler.service.Move(
@@ -125,7 +129,8 @@ func (handler *Handler) moveFolder(ginContext *gin.Context) {
 // @Tags		folder
 // @Param		id	path	string	true	"Folder ID"	format(uuid)
 // @Success	204
-// @Failure	404	{object}	httpx.ErrorBody
+// @Failure	401,403,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/folders/{id} [delete]
 func (handler *Handler) deleteFolder(ginContext *gin.Context) {
 	err := handler.service.Delete(

@@ -1,9 +1,12 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
+	"time"
+	"unicode/utf8"
 )
 
 func TestCheckPassword(t *testing.T) {
@@ -71,5 +74,62 @@ func TestGenerateToken(t *testing.T) {
 
 	if len(hashSecret(token)) != 64 {
 		t.Fatal("SHA-256 hex must be 64 characters")
+	}
+}
+
+// With one slot, a second hash waits until the first is done; a caller that gives up gets its context's error.
+func TestPasswordHasherLimitsConcurrency(t *testing.T) {
+	hasher := NewPasswordHasher(1)
+
+	release, err := hasher.acquire(context.Background())
+	if err != nil {
+		t.Fatalf("first slot: %v", err)
+	}
+
+	waiting, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	_, err = hasher.hash(waiting, "correct horse battery staple")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("hash while the only slot is taken = %v, want to wait and give up", err)
+	}
+
+	release()
+
+	_, err = hasher.hash(context.Background(), "correct horse battery staple")
+	if err != nil {
+		t.Fatalf("hash once the slot is free: %v", err)
+	}
+}
+
+func TestVerifyDummy(t *testing.T) {
+	hasher := NewPasswordHasher(1)
+
+	err := hasher.verifyDummy(context.Background(), "any password at all")
+	if err != nil {
+		t.Fatalf("verifyDummy must run a real argon2 check without error: %v", err)
+	}
+}
+
+// "é" typed as one code point or as "e" plus an accent is the same password.
+func TestNormalizePassword(t *testing.T) {
+	composed := "café au lait daily"
+	decomposed := "café au lait daily"
+
+	if normalizePassword(composed) != normalizePassword(decomposed) {
+		t.Fatal("NFC must make both spellings equal")
+	}
+}
+
+func TestTruncateRunes(t *testing.T) {
+	long := strings.Repeat("ố", 300)
+
+	cut := truncateRunes(long, maxUserAgentLength)
+	if utf8.RuneCountInString(cut) != maxUserAgentLength || !utf8.ValidString(cut) {
+		t.Fatalf("cut to %d characters, valid=%v", utf8.RuneCountInString(cut), utf8.ValidString(cut))
+	}
+
+	if truncateRunes("Mozilla/5.0", maxUserAgentLength) != "Mozilla/5.0" {
+		t.Fatal("a short value must stay as is")
 	}
 }

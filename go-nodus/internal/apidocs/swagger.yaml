@@ -50,6 +50,7 @@ definitions:
   auth.loginRequest:
     properties:
       email:
+        maxLength: 254
         type: string
       password:
         type: string
@@ -425,6 +426,10 @@ definitions:
     type: object
 info:
   contact: {}
+  description: |-
+    Browser session: sign in with POST /auth/login on this page; the browser then sends the
+    nodus_session cookie by itself (Swagger 2.0 cannot declare a cookie, so it has no Authorize
+    button). Tools: Authorize with "Bearer nod_…", which only the routes marked with a lock accept.
   title: Nodus API
   version: "0.1"
 paths:
@@ -541,10 +546,20 @@ paths:
       responses:
         "204":
           description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Delete a doc and every doc under it
       tags:
       - doc
@@ -566,10 +581,16 @@ paths:
                 data:
                   $ref: '#/definitions/doc.docDetail'
               type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Get a doc with the previous and next doc in reading order
       tags:
       - doc
@@ -601,6 +622,14 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
@@ -609,6 +638,8 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Replace the content of a doc; 409 version_conflict if the version is
         stale
       tags:
@@ -629,10 +660,16 @@ paths:
           description: OK
           schema:
             type: file
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Download one doc as a .md file (its children are not included)
       tags:
       - export
@@ -657,10 +694,16 @@ paths:
                     $ref: '#/definitions/link.heading'
                   type: array
               type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: List the headings of a doc
       tags:
       - link
@@ -683,10 +726,16 @@ paths:
                 data:
                   $ref: '#/definitions/link.docLinks'
               type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Get the backlinks and outgoing links of a doc
       tags:
       - link
@@ -719,6 +768,14 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
@@ -727,6 +784,8 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Move a doc into a folder, under another doc, or to the root
       tags:
       - doc
@@ -759,6 +818,14 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
@@ -767,6 +834,8 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Rename a doc
       tags:
       - doc
@@ -782,10 +851,20 @@ paths:
       responses:
         "204":
           description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Delete a folder and everything inside it
       tags:
       - folder
@@ -807,10 +886,16 @@ paths:
                 data:
                   $ref: '#/definitions/folder.folderDetail'
               type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Get a folder with its direct children
       tags:
       - folder
@@ -842,6 +927,14 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
@@ -850,6 +943,8 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Update the name and/or description of a folder
       tags:
       - folder
@@ -869,10 +964,16 @@ paths:
           description: OK
           schema:
             type: file
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Download a folder and its branch as a .zip that keeps the tree
       tags:
       - export
@@ -905,6 +1006,14 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
@@ -913,6 +1022,8 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Move a folder under another folder or to the root
       tags:
       - folder
@@ -994,6 +1105,10 @@ paths:
           description: Forbidden
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
       summary: Create a personal access token; the token is shown in this response
         only
       tags:
@@ -1043,6 +1158,8 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: List the workspaces the caller is a member of, with their role
       tags:
       - workspace
@@ -1184,10 +1301,16 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Search docs by title and content
       tags:
       - doc
@@ -1219,6 +1342,14 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
@@ -1227,6 +1358,8 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Create a doc
       tags:
       - doc
@@ -1255,10 +1388,16 @@ paths:
                     $ref: '#/definitions/link.titleSuggestion'
                   type: array
               type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Suggest doc titles in a workspace for [[wiki-links]]
       tags:
       - link
@@ -1290,10 +1429,16 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Download the chosen docs as a flat .zip (their children are not included)
       tags:
       - export
@@ -1334,10 +1479,20 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Import .md files as docs under a folder, a doc or the root; a bad file
         is reported and does not stop the rest
       tags:
@@ -1371,6 +1526,14 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
         "404":
           description: Not Found
           schema:
@@ -1379,6 +1542,8 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Create a folder
       tags:
       - folder
@@ -1590,7 +1755,15 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/httpx.ErrorBody'
+      security:
+      - BearerAuth: []
       summary: Get the workspace tree
       tags:
       - tree
+securityDefinitions:
+  BearerAuth:
+    description: Personal access token, as "Bearer nod_…" (create one with POST /tokens).
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

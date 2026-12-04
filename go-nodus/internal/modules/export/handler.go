@@ -34,7 +34,8 @@ func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 // @Produce	text/markdown
 // @Param		id	path	string	true	"Doc ID"	format(uuid)
 // @Success	200	{file}		file
-// @Failure	404	{object}	httpx.ErrorBody
+// @Failure	401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/docs/{id}/export [get]
 func (handler *Handler) exportDoc(ginContext *gin.Context) {
 	file, err := handler.service.BuildDocFile(
@@ -56,7 +57,8 @@ func (handler *Handler) exportDoc(ginContext *gin.Context) {
 // @Produce	application/zip
 // @Param		id	path	string	true	"Folder ID"	format(uuid)
 // @Success	200	{file}		file
-// @Failure	404	{object}	httpx.ErrorBody
+// @Failure	401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/folders/{id}/export [get]
 func (handler *Handler) exportFolder(ginContext *gin.Context) {
 	file, err := handler.service.BuildFolderZip(
@@ -80,7 +82,8 @@ func (handler *Handler) exportFolder(ginContext *gin.Context) {
 // @Param		workspaceId	path	string				true	"Workspace ID"	format(uuid)
 // @Param		body		body	exportDocsRequest	true	"Doc IDs"
 // @Success	200			{file}		file
-// @Failure	400,404		{object}	httpx.ErrorBody
+// @Failure	400,401,404	{object}	httpx.ErrorBody
+// @Security	BearerAuth
 // @Router		/workspaces/{workspaceId}/docs/export [post]
 func (handler *Handler) exportDocs(ginContext *gin.Context) {
 	file, err := handler.service.BuildDocsZip(

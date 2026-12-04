@@ -58,12 +58,9 @@ func (service *Service) AddMember(
 		return memberResponse{}, err
 	}
 
-	limitKey := userID.String()
-	if service.memberLimiter.IsBlocked(limitKey) {
+	if !service.memberLimiter.Attempt(userID.String()) {
 		return memberResponse{}, httpx.ErrRateLimited
 	}
-
-	service.memberLimiter.Hit(limitKey)
 
 	var user db.User
 	err = database.Select("id", "email").Where("email = ?", auth.NormalizeEmail(request.Email)).Take(&user).Error
