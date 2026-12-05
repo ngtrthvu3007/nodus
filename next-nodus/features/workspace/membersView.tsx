@@ -6,12 +6,25 @@ import { AddMemberForm, MemberList, WorkspaceSettings } from "./components";
 import { useCurrentWorkspace, useMembers } from "./hooks";
 
 // /w/[workspaceId]/members. Every member sees the list and can leave; an owner also adds, changes roles, removes,
-// renames and deletes. WorkspacePageGate already answers a workspace the user is not in.
+// renames and deletes. A Personal workspace only gets renamed. WorkspacePageGate already answers a workspace the
+// user is not in.
 export const MembersView = () => {
   const { workspaceId, current, isOwner, userId } = useCurrentWorkspace();
   const { data: members, isPending, refetch } = useMembers(workspaceId);
 
   if (!current) return null;
+
+  const renderAddMember = () => {
+    if (current.isPersonal) {
+      return (
+        <p className="text-ui text-fg-muted">
+          Your personal workspace is only for you. To work with others, create a new workspace.
+        </p>
+      );
+    }
+
+    return isOwner && <AddMemberForm workspaceId={workspaceId} />;
+  };
 
   const renderMembers = () => {
     if (isPending) return <Skeleton active />;
@@ -31,7 +44,7 @@ export const MembersView = () => {
           <h2 id="members-title" className="text-ui font-semibold">
             Members
           </h2>
-          {isOwner && <AddMemberForm workspaceId={workspaceId} />}
+          {renderAddMember()}
           {renderMembers()}
         </section>
 
