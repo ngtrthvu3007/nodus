@@ -2,4 +2,5 @@
 export const API_ERROR_CODE = {
   versionConflict: "version_conflict",
   docNotFound: "doc_not_found",
+  invalidParams: "invalid_params",
 } as const;

@@ -2,6 +2,7 @@
 
 import { Button, Input } from "antd";
 import { useState } from "react";
+import { FormField } from "@/shared/components";
 import type { WorkspaceSummary } from "@/shared/types";
 import { useRenameWorkspaceForm } from "../hooks";
 import { DeleteWorkspaceDialog } from "./deleteWorkspaceDialog";
@@ -19,19 +20,16 @@ export const WorkspaceSettings = ({ workspace }: { workspace: WorkspaceSummary }
         <h2 id="workspace-name-title" className={SECTION_TITLE_CLASS}>
           Workspace name
         </h2>
-        <form noValidate onSubmit={form.submit} className="flex flex-col gap-1">
-          <div className="flex gap-2">
-            <Input
-              aria-label="Workspace name"
-              value={form.name}
-              status={form.error ? "error" : undefined}
-              onChange={(event) => form.onNameChange(event.target.value)}
-            />
-            <Button htmlType="submit" loading={form.isSubmitting} disabled={form.isUnchanged}>
-              Save
-            </Button>
-          </div>
-          {form.error && <p className="text-ui-sm text-error">{form.error}</p>}
+        <form noValidate onSubmit={form.submit} className="flex items-start gap-2">
+          {/* The heading above names the field on screen; the label is for screen readers. */}
+          <FormField label="Workspace name" isLabelHidden error={form.error} className="flex-1">
+            {(control) => (
+              <Input {...control} value={form.name} onChange={(event) => form.onNameChange(event.target.value)} />
+            )}
+          </FormField>
+          <Button htmlType="submit" loading={form.isSubmitting} disabled={form.isUnchanged}>
+            Save
+          </Button>
         </form>
       </section>
 

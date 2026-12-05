@@ -3,20 +3,24 @@
 import { LogOutIcon } from "lucide-react";
 import { Button, Tooltip } from "antd";
 import { useToast } from "@/shared/hooks";
-import { useCurrentUser, useLogout } from "../hooks";
+import { useLogout } from "../hooks";
 
-// Signed-in email and the sign-out button, at the bottom of the sidebar.
-export const AccountMenu = () => {
+type AccountMenuProps = {
+  email: string;
+};
+
+// Signed-in email and the sign-out button, at the bottom of the sidebar. SessionGate renders it only once the
+// user is known, and passes the email.
+export const AccountMenu = ({ email }: AccountMenuProps) => {
   const toast = useToast();
-  const { data: user } = useCurrentUser();
   const logout = useLogout();
 
   const signOut = () => logout.mutate(undefined, { onError: toast.error });
 
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <span className="min-w-0 truncate text-ui-sm text-fg-muted" title={user?.email}>
-        {user?.email}
+      <span className="min-w-0 truncate text-ui-sm text-fg-muted" title={email}>
+        {email}
       </span>
       <Tooltip title="Sign out">
         <Button

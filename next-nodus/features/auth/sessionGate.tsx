@@ -7,7 +7,7 @@ import { AppShell, LoadError } from "@/shared/components";
 import { PAGE_ROUTES } from "@/shared/constants";
 import { AccountMenu } from "./components";
 import { useCurrentUser } from "./hooks";
-import { isUnauthenticated } from "./lib/session";
+import { isUnauthenticated } from "./lib/currentUser";
 
 const AUTH_PAGES: string[] = [PAGE_ROUTES.login, PAGE_ROUTES.register];
 
@@ -42,7 +42,7 @@ export const SessionGate = ({ sidebar, tabs, children }: SessionGateProps) => {
 
   if (user) {
     return (
-      <AppShell sidebar={sidebar} tabs={tabs} account={<AccountMenu />}>
+      <AppShell sidebar={sidebar} tabs={tabs} account={<AccountMenu email={user.email} />}>
         {children}
       </AppShell>
     );

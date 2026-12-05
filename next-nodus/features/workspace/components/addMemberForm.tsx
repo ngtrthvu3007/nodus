@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Input, Select } from "antd";
+import { FormField } from "@/shared/components";
 import { ROLE_OPTIONS } from "@/shared/constants";
 import { useAddMemberForm } from "../hooks";
 
@@ -9,17 +10,20 @@ export const AddMemberForm = ({ workspaceId }: { workspaceId: string }) => {
   const form = useAddMemberForm(workspaceId);
 
   return (
-    <form noValidate onSubmit={form.submit} className="flex flex-col gap-1">
-      <div className="flex flex-wrap gap-2">
-        <Input
-          type="email"
-          aria-label="Email of the person to add"
-          placeholder="teammate@example.com"
-          value={form.email}
-          status={form.error ? "error" : undefined}
-          onChange={(event) => form.onEmailChange(event.target.value)}
-          className="min-w-56 flex-1"
-        />
+    // items-start keeps the role and the button level with the email when its error shows under it.
+    <form noValidate onSubmit={form.submit}>
+      <div className="flex flex-wrap items-start gap-2">
+        <FormField label="Email of the person to add" isLabelHidden error={form.error} className="min-w-56 flex-1">
+          {(control) => (
+            <Input
+              {...control}
+              type="email"
+              placeholder="teammate@example.com"
+              value={form.email}
+              onChange={(event) => form.onEmailChange(event.target.value)}
+            />
+          )}
+        </FormField>
         <Select
           aria-label="Role"
           value={form.role}
@@ -31,7 +35,6 @@ export const AddMemberForm = ({ workspaceId }: { workspaceId: string }) => {
           Add
         </Button>
       </div>
-      {form.error && <p className="text-ui-sm text-error">{form.error}</p>}
     </form>
   );
 };

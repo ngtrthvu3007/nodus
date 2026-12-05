@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Input, Modal, Radio, Typography } from "antd";
+import { FormField } from "@/shared/components";
 import { TOKEN_SCOPE, TOKEN_SCOPE_LABEL } from "@/shared/constants";
 import type { CreatedToken } from "@/shared/types";
 import { useCreateTokenForm } from "../hooks";
@@ -43,43 +44,40 @@ export const CreateTokenDialog = ({ open, onClose }: CreateTokenDialogProps) => 
         <CreatedTokenNotice created={created} />
       ) : (
         <form noValidate onSubmit={form.submit} className="flex flex-col gap-4 pt-2">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="token-name" className="text-ui-sm font-medium">
-              Name
-            </label>
-            <Input
-              id="token-name"
-              autoFocus
-              placeholder="claude-code"
-              value={form.name}
-              status={fieldErrors.name ? "error" : undefined}
-              onChange={(event) => form.onNameChange(event.target.value)}
-            />
-            {fieldErrors.name && <p className="text-ui-sm text-error">{fieldErrors.name}</p>}
-          </div>
+          <FormField label="Name" error={fieldErrors.name}>
+            {(control) => (
+              <Input
+                {...control}
+                autoFocus
+                placeholder="claude-code"
+                value={form.name}
+                onChange={(event) => form.onNameChange(event.target.value)}
+              />
+            )}
+          </FormField>
 
           <div className="flex flex-col gap-1">
-            <span className="text-ui-sm font-medium">Access</span>
+            <span id="token-access" className="text-ui-sm font-medium">
+              Access
+            </span>
             <Radio.Group
+              aria-labelledby="token-access"
               value={form.scope}
               options={SCOPE_OPTIONS}
               onChange={(event) => form.onScopeChange(event.target.value)}
             />
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="token-password" className="text-ui-sm font-medium">
-              Your password
-            </label>
-            <Input.Password
-              id="token-password"
-              autoComplete="current-password"
-              value={form.password}
-              status={fieldErrors.password ? "error" : undefined}
-              onChange={(event) => form.onPasswordChange(event.target.value)}
-            />
-            {fieldErrors.password && <p className="text-ui-sm text-error">{fieldErrors.password}</p>}
-          </div>
+          <FormField label="Your password" error={fieldErrors.password}>
+            {(control) => (
+              <Input.Password
+                {...control}
+                autoComplete="current-password"
+                value={form.password}
+                onChange={(event) => form.onPasswordChange(event.target.value)}
+              />
+            )}
+          </FormField>
         </form>
       )}
     </Modal>
