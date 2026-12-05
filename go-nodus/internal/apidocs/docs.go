@@ -1275,7 +1275,7 @@ const docTemplate = `{
                 "tags": [
                     "workspace"
                 ],
-                "summary": "Delete a workspace with every folder, doc and link in it (owner only)",
+                "summary": "Delete a workspace with every folder, doc and link in it (owner only; the Personal workspace stays)",
                 "parameters": [
                     {
                         "type": "string",
@@ -1304,6 +1304,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/httpx.ErrorBody"
                         }
@@ -1898,7 +1904,7 @@ const docTemplate = `{
                 "tags": [
                     "workspace"
                 ],
-                "summary": "Add an existing account as a member, by email (owner only, rate limited)",
+                "summary": "Add an existing account as a member, by email (owner only, not the Personal workspace, rate limited)",
                 "parameters": [
                     {
                         "type": "string",
@@ -2179,6 +2185,9 @@ const docTemplate = `{
             "properties": {
                 "id": {
                     "type": "string"
+                },
+                "isPersonal": {
+                    "type": "boolean"
                 },
                 "name": {
                     "type": "string"

@@ -44,9 +44,10 @@ type credential struct {
 }
 
 type testWorkspace struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Role                string `json:"role"`
+	IsPersonalWorkspace bool   `json:"isPersonal"`
 }
 
 type testUser struct {
@@ -206,6 +207,16 @@ func (api *testAPI) createContent(who credential, workspaceID string) (folderID 
 	return folderID, docID
 }
 
+// createWorkspace makes a shared workspace: the Personal one made at register takes no members.
+func (api *testAPI) createWorkspace(owner testUser, name string) string {
+	api.t.Helper()
+
+	data := api.expect(api.send(http.MethodPost, "/workspaces", owner.session, map[string]any{"name": name}),
+		http.StatusCreated, "")
+
+	return decode[testWorkspace](api.t, data).ID
+}
+
 func (api *testAPI) addMember(owner testUser, workspaceID string, member testUser, role string) {
 	api.t.Helper()
 
@@ -280,11 +291,12 @@ func TestOutsiderGetsNotFound(t *testing.T) {
 func TestMemberCannotManage(t *testing.T) {
 	api := newTestAPI(t)
 	alice, bob, carol := api.register(), api.register(), api.register()
-	api.addMember(alice, alice.workspace, bob, "member")
-	workspacePath := "/workspaces/" + alice.workspace
+	team := api.createWorkspace(alice, "Team")
+	api.addMember(alice, team, bob, "member")
+	workspacePath := "/workspaces/" + team
 
 	api.expect(api.send(http.MethodGet, workspacePath+"/tree", bob.session, nil), http.StatusOK, "")
-	api.createContent(bob.session, alice.workspace)
+	api.createContent(bob.session, team)
 
 	members := decode[[]struct{ UserID, Role string }](t, api.expect(
 		api.send(http.MethodGet, workspacePath+"/members", bob.session, nil), http.StatusOK, ""))
@@ -317,15 +329,22 @@ func TestMemberCannotManage(t *testing.T) {
 func TestLastOwner(t *testing.T) {
 	api := newTestAPI(t)
 	alice, bob := api.register(), api.register()
-	workspacePath := "/workspaces/" + alice.workspace
+	demote := map[string]any{"role": "member"}
+
+	// The owner of a Personal workspace can neither leave it nor step down: they are its only owner.
+	personalPath := "/workspaces/" + alice.workspace + "/members/" + alice.id
+	api.expect(api.send(http.MethodPatch, personalPath, alice.session, demote), http.StatusConflict, "last_owner")
+	api.expect(api.send(http.MethodDelete, personalPath, alice.session, nil), http.StatusConflict, "last_owner")
+
+	team := api.createWorkspace(alice, "Team")
+	workspacePath := "/workspaces/" + team
 	alicePath := workspacePath + "/members/" + alice.id
 
-	demote := map[string]any{"role": "member"}
 	api.expect(api.send(http.MethodPatch, alicePath, alice.session, demote), http.StatusConflict, "last_owner")
 	api.expect(api.send(http.MethodDelete, alicePath, alice.session, nil), http.StatusConflict, "last_owner")
 
 	// With a second owner, the first one can step down; then the new owner manages alone.
-	api.addMember(alice, alice.workspace, bob, "owner")
+	api.addMember(alice, team, bob, "owner")
 	api.expect(api.send(http.MethodPatch, alicePath, alice.session, demote), http.StatusOK, "")
 
 	bobPath := workspacePath + "/members/" + bob.id
@@ -337,7 +356,7 @@ func TestLastOwner(t *testing.T) {
 func TestAddMemberErrors(t *testing.T) {
 	api := newTestAPI(t)
 	alice, bob := api.register(), api.register()
-	membersPath := "/workspaces/" + alice.workspace + "/members"
+	membersPath := "/workspaces/" + api.createWorkspace(alice, "Team") + "/members"
 
 	unknown := map[string]any{"email": "nobody-" + uuid.NewString() + "@example.test"}
 	api.expect(api.send(http.MethodPost, membersPath, alice.session, unknown), http.StatusNotFound, "user_not_found")
@@ -404,8 +423,8 @@ func TestWorkspaceLifecycle(t *testing.T) {
 
 	created := decode[testWorkspace](t, api.expect(
 		api.send(http.MethodPost, "/workspaces", alice.session, map[string]any{"name": "  Team  "}), http.StatusCreated, ""))
-	if created.Name != "Team" || created.Role != "owner" {
-		t.Fatalf("created = %+v, want Team owned by alice", created)
+	if created.Name != "Team" || created.Role != "owner" || created.IsPersonalWorkspace {
+		t.Fatalf("created = %+v, want Team owned by alice, not personal", created)
 	}
 
 	if len(api.listWorkspaces(alice.session)) != 2 {
@@ -426,5 +445,38 @@ func TestWorkspaceLifecycle(t *testing.T) {
 
 	if len(api.listWorkspaces(alice.session)) != 1 {
 		t.Fatal("the deleted workspace must leave GET /me")
+	}
+}
+
+// The Personal workspace made at register cannot be deleted or get members, so a user never ends with no workspace.
+func TestPersonalWorkspace(t *testing.T) {
+	api := newTestAPI(t)
+	alice, bob := api.register(), api.register()
+	personalPath := "/workspaces/" + alice.workspace
+
+	workspaces := api.listWorkspaces(alice.session)
+	if len(workspaces) != 1 || !workspaces[0].IsPersonalWorkspace || workspaces[0].Role != "owner" {
+		t.Fatalf("GET /me after register = %+v, want one personal workspace owned by alice", workspaces)
+	}
+
+	api.expect(api.send(http.MethodDelete, personalPath, alice.session, nil), http.StatusConflict, "personal_workspace")
+	api.expect(api.send(http.MethodPost, personalPath+"/members", alice.session, map[string]any{"email": bob.email}),
+		http.StatusConflict, "personal_workspace")
+
+	// It can still be renamed.
+	renamed := decode[testWorkspace](t, api.expect(
+		api.send(http.MethodPatch, personalPath, alice.session, map[string]any{"name": "Alice"}), http.StatusOK, ""))
+	if renamed.Name != "Alice" || !renamed.IsPersonalWorkspace {
+		t.Fatalf("renamed = %+v, want Alice, still personal", renamed)
+	}
+
+	// Another user's Personal workspace answers 404 first, as for any workspace they are not in.
+	api.expect(api.send(http.MethodDelete, personalPath, bob.session, nil), http.StatusNotFound, "workspace_not_found")
+
+	team := api.createWorkspace(alice, "Team")
+	workspaces = api.listWorkspaces(alice.session)
+	isTeamListed := len(workspaces) == 2 && workspaces[1].ID == team && !workspaces[1].IsPersonalWorkspace
+	if !isTeamListed || workspaces[0].ID != alice.workspace {
+		t.Fatalf("GET /me = %+v, want the personal workspace, then Team not personal", workspaces)
 	}
 }

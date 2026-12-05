@@ -43,7 +43,7 @@ func (service *Service) ListMembers(
 	return members, err
 }
 
-// AddMember adds an existing account by email; there is no email invitation.
+// AddMember adds an existing account by email; there is no email invitation. The Personal workspace gets no members.
 // Every attempt by an owner counts toward the limit, found or not, so emails cannot be probed.
 func (service *Service) AddMember(
 	ctx context.Context,
@@ -53,7 +53,12 @@ func (service *Service) AddMember(
 ) (memberResponse, error) {
 	database := service.db.WithContext(ctx)
 
-	err := checkOwner(database, workspaceID, userID)
+	err := checkWorkspaceOwner(database, workspaceID, userID)
+	if err != nil {
+		return memberResponse{}, err
+	}
+
+	err = checkNotPersonalWorkspace(database, workspaceID)
 	if err != nil {
 		return memberResponse{}, err
 	}
@@ -100,12 +105,13 @@ func (service *Service) ChangeRole(
 	var changed memberResponse
 
 	err := service.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		err := checkOwner(tx, workspaceID, userID)
+		// Lock first: an owner demoted by a change still in flight is then checked after it, as a member.
+		err := lockWorkspace(tx, workspaceID)
 		if err != nil {
 			return err
 		}
 
-		err = lockWorkspace(tx, workspaceID)
+		err = checkWorkspaceOwner(tx, workspaceID, userID)
 		if err != nil {
 			return err
 		}
@@ -145,6 +151,12 @@ func (service *Service) RemoveMember(
 	memberID uuid.UUID,
 ) error {
 	return service.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Lock first, as in ChangeRole, so the caller's role is read after any change still in flight.
+		err := lockWorkspace(tx, workspaceID)
+		if err != nil {
+			return err
+		}
+
 		callerRole, err := loadRole(tx, workspaceID, userID)
 		if err != nil {
 			return err
@@ -152,11 +164,6 @@ func (service *Service) RemoveMember(
 
 		if memberID != userID && callerRole != auth.RoleOwner {
 			return httpx.ErrForbidden
-		}
-
-		err = lockWorkspace(tx, workspaceID)
-		if err != nil {
-			return err
 		}
 
 		member, err := loadMember(tx, workspaceID, memberID)

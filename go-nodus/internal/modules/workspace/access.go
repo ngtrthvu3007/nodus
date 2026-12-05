@@ -90,8 +90,8 @@ func loadRole(tx *gorm.DB, workspaceID uuid.UUID, userID uuid.UUID) (string, err
 	return member.Role, err
 }
 
-// checkOwner: a non-member gets 404, a member who is not an owner gets 403.
-func checkOwner(tx *gorm.DB, workspaceID uuid.UUID, userID uuid.UUID) error {
+// checkWorkspaceOwner: a non-member gets 404, a member who is not an owner gets 403.
+func checkWorkspaceOwner(tx *gorm.DB, workspaceID uuid.UUID, userID uuid.UUID) error {
 	role, err := loadRole(tx, workspaceID, userID)
 	if err != nil {
 		return err

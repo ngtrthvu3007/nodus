@@ -107,17 +107,17 @@ flowchart LR
 | --- | --- | --- | --- |
 | GET | `/health` | `httpx` | |
 | GET | `/swagger/index.html` | `cmd/api` | Giao diện Swagger; URL cũng được log khi API khởi động |
-| POST | `/auth/register` | `auth` | Public. Tạo user + workspace `Personal` (owner) + session trong 1 transaction, set cookie `nodus_session` → `201 { id, email }`; trùng email → `409 email_taken`; quá 10 lần / giờ theo IP → `429 rate_limited` — [[FRD-account]] |
+| POST | `/auth/register` | `auth` | Public. Tạo user + workspace `Personal` (owner, `personal_for_user_id` = user) + session trong 1 transaction, set cookie `nodus_session` → `201 { id, email }`; trùng email → `409 email_taken`; quá 10 lần / giờ theo IP → `429 rate_limited` — [[FRD-account]] |
 | POST | `/auth/login` | `auth` | Public. Sai email hoặc mật khẩu → `401 invalid_credentials`; quá giới hạn (5 lần thử / 15 phút theo email, 20 theo IP; lần thành công không tính vào IP) → `429 rate_limited`; email không tồn tại vẫn chạy argon2 trên hash giả (cùng thời gian phản hồi); luôn cấp session mới và xóa session cũ trong cookie |
 | POST | `/auth/logout`, `/auth/logout-all` | `auth` | Session. Xóa session hiện tại / mọi session của user (PAT giữ nguyên) → `204` |
-| GET | `/me` | `auth` | Session. `{ id, email, workspaces: [{ id, name, role }] }` — trùng dữ liệu với `GET /workspaces` (chấp nhận), FE phải invalidate cả hai khi workspace hoặc member đổi |
+| GET | `/me` | `auth` | Session. `{ id, email, workspaces: [{ id, name, role, isPersonal }] }` — trùng dữ liệu với `GET /workspaces` (chấp nhận), FE phải invalidate cả hai khi workspace hoặc member đổi |
 | GET, POST | `/tokens` | `auth` | Session. GET: danh sách PAT chưa thu hồi; POST `{ name, scope, password }` → `201`, token `nod_…` chỉ có trong response này; sai mật khẩu → `403 invalid_password`; quá 5 lần thử / 15 phút mỗi user → `429 rate_limited` |
 | DELETE | `/tokens/:id` | `auth` | Session. Thu hồi ngay → `204`; token của người khác hoặc đã thu hồi → `404 token_not_found` |
-| GET | `/workspaces` | `workspace` | Session hoặc PAT. Các workspace user là member `[{ id, name, role }]`, cũ nhất trước — cùng truy vấn với `workspaces` của `GET /me` (`auth.ListWorkspaces`) |
+| GET | `/workspaces` | `workspace` | Session hoặc PAT. Các workspace user là member `[{ id, name, role, isPersonal }]`, cũ nhất trước — cùng truy vấn với `workspaces` của `GET /me` (`auth.ListWorkspaces`) |
 | POST | `/workspaces` | `workspace` | Session. `{ name }` (trim, 1–100 ký tự, sai → `400 invalid_params`) → `201`, người tạo là `owner` |
-| PATCH, DELETE | `/workspaces/:workspaceId` | `workspace` | Session, chỉ `owner` (member → `403 forbidden`, người ngoài → `404`). DELETE xóa luôn folder/doc/link/member (FK cascade) → `204` — [[FRD-account]] |
-| GET, POST | `/workspaces/:workspaceId/members` | `workspace` | Session. GET: member xem được `[{ userId, email, role }]`. POST `{ email, role? }` chỉ `owner`, giới hạn 20 lần / 15 phút mỗi owner → `201`; email chưa có tài khoản → `404 user_not_found`; đã là member → `409 already_member` |
-| PATCH, DELETE | `/workspaces/:workspaceId/members/:userId` | `workspace` | Session. PATCH `{ role }` chỉ `owner`; DELETE: `owner` xóa bất kỳ ai, member tự rời (`userId` của mình). Hạ hoặc xóa `owner` cuối cùng → `409 last_owner` (khóa dòng workspace để hai owner không hạ nhau cùng lúc) |
+| PATCH, DELETE | `/workspaces/:workspaceId` | `workspace` | Session, chỉ `owner` (member → `403 forbidden`, người ngoài → `404`). DELETE xóa luôn folder/doc/link/member (FK cascade) → `204`; workspace cá nhân → `409 personal_workspace` — [[FRD-account]] |
+| GET, POST | `/workspaces/:workspaceId/members` | `workspace` | Session. GET: member xem được `[{ userId, email, role }]`. POST `{ email, role? }` chỉ `owner`, giới hạn 20 lần / 15 phút mỗi owner → `201`; email chưa có tài khoản → `404 user_not_found`; đã là member → `409 already_member`; workspace cá nhân → `409 personal_workspace` (trước khi tính giới hạn) |
+| PATCH, DELETE | `/workspaces/:workspaceId/members/:userId` | `workspace` | Session. PATCH `{ role }` chỉ `owner`; DELETE: `owner` xóa bất kỳ ai, member tự rời (`userId` của mình). Hạ hoặc xóa `owner` cuối cùng → `409 last_owner` (khóa dòng workspace trước khi đọc role của người gọi, để hai owner không hạ nhau cùng lúc) |
 | GET | `/workspaces/:workspaceId/tree` | `tree` | Danh sách phẳng folder + doc, xếp theo `position` |
 | POST | `/workspaces/:workspaceId/folders` | `folder` | Quy tắc: tên 1–200 ký tự không chứa `/ # \| [ ]`, độ sâu tối đa 4, không trùng tên cùng cha — [[FRD-folder]] |
 | GET, PATCH, DELETE | `/folders/:id` | `folder` | GET kèm `children`; PATCH đổi `name`/`description`; DELETE xóa cứng, FK cascade |
@@ -144,6 +144,7 @@ flowchart LR
 
 - Tài khoản (migration `accounts`): `users` (email unique, app lưu đã trim + lowercase; `password_hash` argon2id, nullable cho OAuth), `sessions` và `personal_access_tokens` (chỉ lưu `token_hash` SHA-256, unique; FK cascade theo `users`), `workspace_members` (PK `workspace_id, user_id`, index `user_id`). CHECK `role IN ('owner','member')` và `scope IN ('docs:read','docs:write')` khai báo ở `extra_schema.sql`.
 - Migration `auth_hardening`: CHECK `users_email_lowercase` (`email = lower(email)`, khai báo ở `extra_schema.sql`) và index `sessions.expires_at` cho job xóa session hết hạn.
+- `workspaces.personal_for_user_id` (migration `personal_workspace`, uuid NULL, unique, FK `users` cascade) đánh dấu workspace cá nhân và cho biết của ai; không backfill.
 - FK `workspace_id` của `folders` và `docs` là `ON DELETE CASCADE` (migration `workspace_access`): xóa workspace xóa luôn bên trong. Cùng migration đó xóa workspace seed `Default` (`…0001`) cùng dữ liệu demo ([[ADR-002-auth]], mục Dữ liệu cũ).
 - Bảng: `workspaces`, `folders`, `docs`, `doc_links`. Doc nằm ở gốc, trong folder (`folder_id`) hoặc trong doc khác (`parent_doc_id`), không bao giờ cả hai (CHECK `docs_one_parent`).
 - `doc_links`: `source_doc_id`, `target_ref` (chữ trong `[[...]]`, bỏ `#heading`; `[[...]]` trong code span/code fence không tính), `target_doc_id` (NULL = broken link, FK `SET NULL`). Unique `(source_doc_id, lower(target_ref))` viết tay trong migration. Mỗi lần ghi cây hoặc nội dung, `link.RelinkWorkspace` xóa và dựng lại link của cả workspace trong cùng transaction (xem `ponytail:` trong `link/relink.go`).

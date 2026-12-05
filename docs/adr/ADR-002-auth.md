@@ -1,6 +1,6 @@
 # ADR-002 — Cơ chế xác thực
 
-> Trạng thái: **Đã chốt** — 2026-11-07 (chuyển từ [[FRD-account]]; quyết định gốc ở [[ADR-001-tech-stack]]). Cập nhật 2026-11-21: kiểm tra `Origin` cả ở route public, kiểm tra scope của PAT trong `canAccess`, xóa workspace cascade. Cập nhật 2026-12-01 (hardening sau PR #20): PAT bị chặn mặc định, ngưỡng rate limit, trusted proxies, giới hạn argon2 chạy song song, job dọn session. Yêu cầu người dùng thấy xem [[FRD-account]].
+> Trạng thái: **Đã chốt** — 2026-11-07 (chuyển từ [[FRD-account]]; quyết định gốc ở [[ADR-001-tech-stack]]). Cập nhật 2026-11-21: kiểm tra `Origin` cả ở route public, kiểm tra scope của PAT trong `canAccess`, xóa workspace cascade. Cập nhật 2026-12-01 (hardening sau PR #20): PAT bị chặn mặc định, ngưỡng rate limit, trusted proxies, giới hạn argon2 chạy song song, job dọn session. Cập nhật 2026-12-03: workspace cá nhân không xóa được, không thêm member (NOD-90). Yêu cầu người dùng thấy xem [[FRD-account]].
 
 ## Quyết định
 
@@ -36,9 +36,9 @@
 - Xác thực lại cho thao tác nhạy cảm: đổi mật khẩu, gắn/gỡ phương thức đăng nhập, xóa tài khoản, tạo PAT.
 - Nhật ký bảo mật: đăng nhập, đăng xuất, tạo/thu hồi PAT, đổi mật khẩu (chưa làm ở lõi tài khoản, làm sau).
 - Secret lưu ở server (refresh token Google Drive; API key BYOK nếu [[FRD-ai-chat]] chọn lưu ở server) mã hóa khi lưu (envelope encryption, khóa chính ngoài DB).
-- Chủ sở hữu dữ liệu là **workspace**: một user thuộc nhiều workspace, một workspace có nhiều user (bảng thành viên với role `owner`/`member`); mỗi tài khoản mới tự có một workspace cá nhân. Mọi bảng của người dùng mang `workspace_id` và lọc qua một scope chung ([[ADR-001-tech-stack]] mục 6).
+- Chủ sở hữu dữ liệu là **workspace**: một user thuộc nhiều workspace, một workspace có nhiều user (bảng thành viên với role `owner`/`member`); mỗi tài khoản mới tự có một workspace cá nhân. Workspace cá nhân đánh dấu bằng cột `workspaces.personal_for_user_id` (FK tới `users`, unique, cascade): không xóa được, không thêm member (API trả `409 personal_workspace`, kiểm tra sau bước owner nên người ngoài vẫn nhận `404`), để tài khoản không bao giờ còn 0 workspace. Mọi bảng của người dùng mang `workspace_id` và lọc qua một scope chung ([[ADR-001-tech-stack]] mục 6).
 - Quyền đọc/ghi tài liệu đi qua **một hàm kiểm tra duy nhất** `canAccess(principal, workspaceID, write)`: không phải member → `404 workspace_not_found`; `write` mà PAT chỉ có `docs:read` → `403 insufficient_scope`. Route có `:workspaceId` gọi hàm này qua middleware theo route; route theo id (`/docs/:id`, `/folders/:id`, `move`, `links`, `export`…) để service tra `workspace_id` từ dòng rồi gọi hàm này. Mọi route ghi tài liệu phải gọi với `write = true`, vì auth middleware không còn tự chặn `docs:read` ghi. Hiện hàm chỉ trả lời "là thành viên workspace"; [[FRD-share]] mở rộng sau mà không sửa từng truy vấn. Mọi transaction ghi cây khóa dòng `workspaces` để serial hóa ghi trong một workspace.
-- Xóa workspace xóa luôn folder, doc, link bên trong: FK `workspace_id` của `folders` và `docs` là `ON DELETE CASCADE` (`doc_links` cascade theo `docs`), `workspace_members` cũng cascade. Chống xóa nhầm ở giao diện (gõ lại tên workspace), không chặn ở API.
+- Xóa workspace xóa luôn folder, doc, link bên trong: FK `workspace_id` của `folders` và `docs` là `ON DELETE CASCADE` (`doc_links` cascade theo `docs`), `workspace_members` cũng cascade. Chống xóa nhầm ở giao diện (gõ lại tên workspace), không chặn ở API, trừ workspace cá nhân.
 - Cách API biết workspace: route cần workspace mà không có dòng nào để suy ra (`tree`, tạo doc/folder) đặt id trong path (`/workspaces/:workspaceId/…`); route theo id (`/docs/:id`, `/folders/:id`, `move`) suy workspace từ chính dòng đó rồi kiểm tra member. Không dùng header `X-Workspace-Id`: path mở rộng được khi workspace thêm tài nguyên.
 
 ## OAuth Google / GitHub / GitLab

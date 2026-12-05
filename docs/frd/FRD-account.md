@@ -24,7 +24,7 @@ Không có đăng nhập không mật khẩu (magic link). Đăng nhập tách k
 ### Tài khoản
 
 - Đăng ký bằng email + mật khẩu; lần đầu đăng nhập bằng OAuth → tự tạo tài khoản.
-- Mỗi tài khoản mới tự có **một workspace cá nhân** (tài khoản là `owner`).
+- Mỗi tài khoản mới tự có **một workspace cá nhân** (`Personal`, tài khoản là `owner`). Đây là không gian riêng của một người: không xóa được, không thêm member (`409 personal_workspace`), vẫn đổi tên được. Chủ của nó cũng không rời hoặc bị hạ role được, vì đó là `owner` duy nhất (`409 last_owner`). Nhờ vậy tài khoản luôn có ít nhất một workspace.
 - 1 tài khoản gắn được **nhiều phương thức đăng nhập**, gắn thêm/gỡ bớt trong trang cài đặt. Không cho gỡ phương thức cuối cùng.
 - Đăng xuất; đăng xuất khỏi mọi thiết bị (gồm cả thiết bị đang dùng, không thu hồi PAT).
 - Xóa tài khoản: xóa các workspace mà tài khoản là `owner` duy nhất cùng toàn bộ dữ liệu bên trong; rời các workspace còn lại.
@@ -35,9 +35,9 @@ Không có đăng nhập không mật khẩu (magic link). Đăng nhập tách k
 
 - Một tài khoản tạo được nhiều workspace và thuộc nhiều workspace. Mọi folder, doc, link thuộc về một workspace. Người tạo workspace là `owner` của nó.
 - Tên workspace: bỏ khoảng trắng đầu/cuối, dài 1–100 ký tự; sai → `400 invalid_params`. Hai workspace được trùng tên.
-- Thông tin người dùng hiện tại (`/me`) kèm danh sách workspace mà người dùng là member (id, tên, role của người dùng trong workspace đó).
+- Thông tin người dùng hiện tại (`/me`) kèm danh sách workspace mà người dùng là member (id, tên, role của người dùng trong workspace đó, có phải workspace cá nhân hay không).
 - Role: `owner` (đổi tên và xóa workspace, thêm/xóa member, đổi role) và `member` (đọc và sửa mọi folder/doc trong workspace). Workspace luôn có ít nhất một `owner`; xóa hoặc hạ `owner` cuối cùng bị từ chối (`409 last_owner`).
-- Xóa workspace xóa luôn toàn bộ folder, doc, link bên trong, không giữ lại gì. Để tránh xóa nhầm, giao diện bắt gõ lại tên workspace trước khi xóa.
+- Xóa workspace xóa luôn toàn bộ folder, doc, link bên trong, không giữ lại gì. Để tránh xóa nhầm, giao diện bắt gõ lại tên workspace trước khi xóa. Workspace cá nhân không xóa được (`409 personal_workspace`).
 - Member được tự rời workspace (xóa chính mình); vẫn áp `last_owner`.
 - Thêm member bằng **email của tài khoản đã có**, không gửi email mời. Email chưa có tài khoản → `404 user_not_found`; đã là member → `409 already_member`. Thêm member có giới hạn tốc độ riêng để không dò được email nào đã có tài khoản.
 - Người không phải member không đọc/sửa được gì của workspace; API trả `404` (không tiết lộ workspace có tồn tại hay không), trừ phạm vi được share ([[FRD-share]]) hoặc publish ([[FRD-publish]]).
@@ -72,4 +72,4 @@ Dùng cho công cụ ngoài trình duyệt (MCP local, remote MCP, CLI) — [[FR
 - Hỗ trợ GitLab tự host (khác gitlab.com) không.
 - Xác thực 2 bước (2FA).
 - Lời mời thành viên qua email.
-- Mở rộng workspace, làm sau (NOD-83): role `viewer` (người trong workspace chỉ đọc cả workspace, khác [[FRD-share]] là người ngoài đọc một phần và [[FRD-publish]] là ai có URL cũng đọc); giới hạn số workspace do user sở hữu (kiểm tra ở một chỗ, giá trị theo gói khi có subscription, xem [[FRD-billing]]); chuyển quyền `owner`, và chặn xóa tài khoản của `owner` duy nhất khi workspace còn member khác. Còn cần chốt: workspace cá nhân có quy tắc riêng không.
+- Mở rộng workspace, làm sau (NOD-83): role `viewer` (người trong workspace chỉ đọc cả workspace, khác [[FRD-share]] là người ngoài đọc một phần và [[FRD-publish]] là ai có URL cũng đọc); giới hạn số workspace do user sở hữu (kiểm tra ở một chỗ, giá trị theo gói khi có subscription, xem [[FRD-billing]]); chuyển quyền `owner`, và chặn xóa tài khoản của `owner` duy nhất khi workspace còn member khác.
