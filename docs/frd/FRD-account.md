@@ -42,7 +42,7 @@ Không có đăng nhập không mật khẩu (magic link). Đăng nhập tách k
 - Thêm member bằng **email của tài khoản đã có**, không gửi email mời. Email chưa có tài khoản → `404 user_not_found`; đã là member → `409 already_member`. Thêm member có giới hạn tốc độ riêng để không dò được email nào đã có tài khoản.
 - Người không phải member không đọc/sửa được gì của workspace; API trả `404` (không tiết lộ workspace có tồn tại hay không), trừ phạm vi được share ([[FRD-share]]) hoặc publish ([[FRD-publish]]).
 - Mọi API đọc/ghi doc, folder, link, tìm kiếm, export đi qua **một hàm kiểm tra quyền duy nhất**; share mở rộng hàm này, không sửa từng truy vấn.
-- Thứ tự kiểm tra lỗi: chưa đăng nhập → `401`; không phải member → `404`; là member nhưng thiếu role hoặc quyền token → `403`.
+- Thứ tự kiểm tra lỗi: chưa đăng nhập → `401`; email chưa xác minh → `403 email_not_verified`; không phải member → `404`; là member nhưng thiếu role hoặc quyền token → `403`.
 - Giai đoạn này không có màn hình quản trị team ngoài trang thành viên của workspace; chưa có lời mời qua email.
 
 ### Gộp tài khoản theo email
@@ -52,8 +52,9 @@ Không có đăng nhập không mật khẩu (magic link). Đăng nhập tách k
 ### Email + mật khẩu
 
 - Mật khẩu dài 12–64 ký tự; không ép quy tắc thành phần (hoa, số, ký tự đặc biệt), chặn mật khẩu phổ biến. Lưu bằng hàm băm chậm, không bao giờ lưu dạng đọc được ([[ADR-002-auth]]).
-- Xác minh email bằng link gửi qua email, link hết hạn, dùng một lần.
-- Quên mật khẩu: gửi link đặt lại, dùng một lần, hết hạn; đặt lại xong thì đăng xuất mọi phiên cũ.
+- Xác minh email bằng link gửi qua email, link hết hạn sau 24 giờ, dùng một lần; gửi lại link thì link cũ mất hiệu lực.
+- Email chưa xác minh: mọi API trả `403 email_not_verified`, áp dụng cho cả phiên đăng nhập lẫn PAT, trừ xem tài khoản đang đăng nhập (`GET /me`), đăng xuất, xác minh email và gửi lại link xác minh.
+- Quên mật khẩu: gửi link đặt lại, dùng một lần, hết hạn sau 1 giờ; API trả cùng một kết quả dù email có tài khoản hay không. Tài khoản không có mật khẩu (chỉ OAuth) không nhận link. Đặt lại xong thì đăng xuất mọi phiên cũ, **thu hồi mọi PAT** (đặt lại là cách lấy lại tài khoản bị chiếm, mà kẻ biết mật khẩu tạo được PAT) và đánh dấu email đã xác minh. Đổi mật khẩu khi đang đăng nhập (đã xác thực lại) thì giữ PAT.
 - Giới hạn số lần đăng nhập sai theo email và IP.
 - Thông báo lỗi đăng nhập không tiết lộ email có tồn tại hay không. Đăng ký bằng email đã có trả `email_taken` (lộ email đã đăng ký): chấp nhận ở giai đoạn này.
 
@@ -65,6 +66,7 @@ Dùng cho công cụ ngoài trình duyệt (MCP local, remote MCP, CLI) — [[FR
 - Token chỉ gọi được API docs và danh sách workspace (`GET /workspaces`). Đăng nhập, quản lý token, quản lý workspace và member chỉ nhận phiên đăng nhập, không nhận token.
 - Token chỉ hiện **một lần** lúc tạo; sau đó chỉ thấy tên, quyền, ngày tạo, lần dùng cuối. Token đã thu hồi không còn trong danh sách.
 - Thu hồi bất cứ lúc nào, có hiệu lực ngay. Token chỉ làm được trong phạm vi quyền đã chọn; vượt quyền (ví dụ `docs:read` ghi dữ liệu) → `403 insufficient_scope`. Thu hồi token của người khác → `404`.
+- Token của tài khoản chưa xác minh email bị chặn như phiên đăng nhập (`403 email_not_verified`). Đặt lại mật khẩu thu hồi mọi token; đăng xuất khỏi mọi thiết bị thì không.
 - Tạo PAT, đổi mật khẩu, gắn/gỡ phương thức đăng nhập, xóa tài khoản đều yêu cầu xác thực lại. Sai mật khẩu lúc xác thực lại trả `403 invalid_password`, không phải `401`, để giao diện không hiểu nhầm là hết phiên.
 
 ## Chưa chốt

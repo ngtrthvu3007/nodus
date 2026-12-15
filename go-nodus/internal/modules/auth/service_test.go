@@ -16,6 +16,7 @@ import (
 
 	"go-nodus/internal/db"
 	"go-nodus/internal/httpx"
+	"go-nodus/internal/mail"
 	"go-nodus/internal/ratelimit"
 )
 
@@ -61,11 +62,37 @@ func newLimiters(loginPerEmail int, loginPerIP int) Limiters {
 		LoginPerIP:    ratelimit.New(loginPerIP, time.Minute),
 		RegisterPerIP: ratelimit.New(1000, time.Minute),
 		ReauthPerUser: ratelimit.New(1000, time.Minute),
+
+		ResendVerificationPerUser: ratelimit.New(1000, time.Minute),
+		ForgotPasswordPerIP:       ratelimit.New(1000, time.Minute),
+		ForgotPasswordPerEmail:    ratelimit.New(1000, time.Minute),
 	}
 }
 
+// fakeSender keeps the emails instead of sending them; the buffer is larger than any test sends.
+type fakeSender struct {
+	messages chan mail.Message
+}
+
+func (sender fakeSender) Send(_ context.Context, message mail.Message) error {
+	sender.messages <- message
+	return nil
+}
+
 func newTestService(t *testing.T, limiters Limiters) *Service {
-	return NewService(openTestDB(t), limiters, NewPasswordHasher(4))
+	emails := EmailSettings{Sender: fakeSender{messages: make(chan mail.Message, 100)}, AppURL: testAllowedOrigin}
+
+	return NewService(openTestDB(t), limiters, NewPasswordHasher(4), emails)
+}
+
+// verifyTestUser marks the email verified, for tests about something else: unverified, only /me answers.
+func verifyTestUser(t *testing.T, service *Service, userID uuid.UUID) {
+	t.Helper()
+
+	err := service.db.Model(&db.User{}).Where("id = ?", userID).Update("email_verified_at", time.Now()).Error
+	if err != nil {
+		t.Fatalf("verify email: %v", err)
+	}
 }
 
 // newEmail is unique so tests never collide with rows already in the database.
@@ -306,6 +333,7 @@ func TestTokenThroughMiddleware(t *testing.T) {
 	router := newTestRouter(NewHandler(service, testAllowedOrigin))
 	ctx := context.Background()
 	user := registerTestUser(t, service, newEmail())
+	verifyTestUser(t, service, user.ID)
 
 	createToken := func(scope string) createdTokenResponse {
 		request := createTokenRequest{Name: scope, Scope: scope, Password: testPassword}

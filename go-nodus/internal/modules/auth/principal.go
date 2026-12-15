@@ -26,6 +26,8 @@ type Principal struct {
 	Scope string
 	// SessionID is set for a session, so logout ends only that one.
 	SessionID uuid.UUID
+	// EmailVerified false: Authenticate refuses every route but unverifiedRoutes.
+	EmailVerified bool
 }
 
 // GetPrincipal returns the caller set by Authenticate. Every non-public route has one.
