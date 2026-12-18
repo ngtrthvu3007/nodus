@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -60,6 +61,8 @@ type Service struct {
 	limiters Limiters
 	hasher   *PasswordHasher
 	emails   EmailSettings
+	// Work left running after a request answered (emails, reset links), so tests can wait for it.
+	background sync.WaitGroup
 }
 
 func NewService(database *gorm.DB, limiters Limiters, hasher *PasswordHasher, emails EmailSettings) *Service {

@@ -38,6 +38,13 @@ func TestTokenRoutesExist(t *testing.T) {
 			t.Errorf("tokenRoutes lists %q, which is not a registered route", route)
 		}
 	}
+
+	// A typo here would lock unverified users out of /me and the resend route.
+	for _, route := range auth.UnverifiedRoutes() {
+		if !registered[route] {
+			t.Errorf("unverifiedRoutes lists %q, which is not a registered route", route)
+		}
+	}
 }
 
 // fillParams turns a route pattern into a path, with a fresh UUID for every :param.

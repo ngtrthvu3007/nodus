@@ -68,11 +68,10 @@ func (service *Service) ResendVerification(ctx context.Context, userID uuid.UUID
 	return nil
 }
 
-// ForgotPassword answers the same for every email, and sends after answering, so it does not tell which emails have an
-// account. An account without a password (OAuth only) gets no link: a reset would add password sign-in to it without
-// re-authentication.
+// ForgotPassword answers the same, in the same time, for every email: before answering it only counts the attempt.
+// Finding the account, making the link and sending it all run after the answer, so neither the answer nor the time it
+// takes tells which emails have an account. A failure there is only logged.
 func (service *Service) ForgotPassword(ctx context.Context, request forgotPasswordRequest, client clientInfo) error {
-	database := service.db.WithContext(ctx)
 	email := NormalizeEmail(request.Email)
 
 	if !service.limiters.ForgotPasswordPerIP.Attempt(client.IP) {
@@ -83,18 +82,43 @@ func (service *Service) ForgotPassword(ctx context.Context, request forgotPasswo
 		return httpx.ErrRateLimited
 	}
 
+	backgroundCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), emailSendTimeout)
+
+	service.background.Go(func() {
+		defer cancel()
+
+		message, err := service.issueResetMessage(backgroundCtx, email)
+		if err != nil {
+			slog.ErrorContext(backgroundCtx, "could not make a password reset link", "err", err)
+			return
+		}
+
+		if message != nil {
+			service.send(backgroundCtx, *message)
+		}
+	})
+
+	return nil
+}
+
+// issueResetMessage makes a reset link for the account of email, or returns nil when there is none to send: no
+// account, or an account without a password (OAuth only), where a reset would add password sign-in to it without
+// re-authentication.
+func (service *Service) issueResetMessage(ctx context.Context, email string) (*mail.Message, error) {
+	database := service.db.WithContext(ctx)
+
 	var user db.User
 	err := database.Where("email = ?", email).First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil
+		return nil, nil
 	}
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if user.PasswordHash == nil {
-		return nil
+		return nil, nil
 	}
 
 	var token string
@@ -104,17 +128,18 @@ func (service *Service) ForgotPassword(ctx context.Context, request forgotPasswo
 	})
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	service.sendInBackground(ctx, service.buildResetMessage(user.Email, token))
+	message := service.buildResetMessage(user.Email, token)
 
-	return nil
+	return &message, nil
 }
 
 // ResetPassword sets the new password, ends every session and revokes every token, in one transaction: a reset is how
 // a taken-over account is recovered, and whoever knew the old password could have made a token. The link proves the
-// user owns the email, so it is verified too.
+// user owns the email, so it is verified too, and the failed logins counted for it are forgotten: the owner can sign
+// in with the new password at once.
 func (service *Service) ResetPassword(ctx context.Context, request resetPasswordRequest) error {
 	password := normalizePassword(request.Password)
 	err := checkPassword(password)
@@ -122,7 +147,8 @@ func (service *Service) ResetPassword(ctx context.Context, request resetPassword
 		return err
 	}
 
-	return service.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	var user db.User
+	err = service.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// The token is checked before hashing, so links that do not work cost no argon2 run.
 		userID, err := useEmailToken(tx, request.Token, emailTokenReset)
 		if err != nil {
@@ -149,10 +175,23 @@ func (service *Service) ResetPassword(ctx context.Context, request resetPassword
 			return err
 		}
 
-		return tx.Model(&db.PersonalAccessToken{}).
+		err = tx.Model(&db.PersonalAccessToken{}).
 			Where("user_id = ? AND revoked_at IS NULL", userID).
 			Update("revoked_at", now).Error
+		if err != nil {
+			return err
+		}
+
+		return tx.Select("email").Where("id = ?", userID).First(&user).Error
 	})
+
+	if err != nil {
+		return err
+	}
+
+	service.limiters.LoginPerEmail.Reset(user.Email)
+
+	return nil
 }
 
 // DeleteEndedEmailTokens removes used and expired links; a job runs it periodically. It returns how many were removed.
@@ -164,19 +203,22 @@ func (service *Service) DeleteEndedEmailTokens(ctx context.Context) (int64, erro
 	return result.RowsAffected, result.Error
 }
 
-// sendInBackground sends after the request has answered, so a slow SMTP server neither delays it nor shows, by the
-// time taken, whether an account exists. A failure is only logged: the user can ask for a new link.
+// sendInBackground sends after the request has answered, so a slow SMTP server does not delay it.
 func (service *Service) sendInBackground(ctx context.Context, message mail.Message) {
 	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), emailSendTimeout)
 
-	go func() {
+	service.background.Go(func() {
 		defer cancel()
+		service.send(sendCtx, message)
+	})
+}
 
-		err := service.emails.Sender.Send(sendCtx, message)
-		if err != nil {
-			slog.ErrorContext(sendCtx, "could not send email", "subject", message.Subject, "err", err)
-		}
-	}()
+// send only logs a failure: the user can ask for a new link.
+func (service *Service) send(ctx context.Context, message mail.Message) {
+	err := service.emails.Sender.Send(ctx, message)
+	if err != nil {
+		slog.ErrorContext(ctx, "could not send email", "subject", message.Subject, "err", err)
+	}
 }
 
 func (service *Service) buildVerifyMessage(email string, token string) mail.Message {

@@ -15,8 +15,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// SMTPSender sends through an SMTP server, upgrading to TLS with STARTTLS when the server offers it (port 587).
-// Implicit TLS (port 465) is not supported.
+// SMTPSender sends through an SMTP server over STARTTLS (port 587); a server without STARTTLS is refused, except on
+// this machine (a local test server such as Mailpit). Implicit TLS (port 465) is not supported.
 type SMTPSender struct {
 	Host     string
 	Port     string
@@ -50,11 +50,14 @@ func (sender SMTPSender) Send(ctx context.Context, message Message) error {
 	}
 	defer client.Close()
 
+	// The message holds one-time links: never send it in plaintext over the network.
 	if ok, _ := client.Extension("STARTTLS"); ok {
 		err = client.StartTLS(&tls.Config{ServerName: sender.Host})
 		if err != nil {
 			return fmt.Errorf("smtp starttls: %w", err)
 		}
+	} else if !isLoopbackHost(sender.Host) {
+		return fmt.Errorf("smtp server %s does not offer STARTTLS", sender.Host)
 	}
 
 	// PlainAuth refuses to send the password over a connection without TLS, except to localhost.
@@ -91,6 +94,17 @@ func (sender SMTPSender) Send(ctx context.Context, message Message) error {
 	}
 
 	return client.Quit()
+}
+
+// isLoopbackHost: "localhost" or a loopback IP, so the message never leaves the machine.
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+
+	ip := net.ParseIP(host)
+
+	return ip != nil && ip.IsLoopback()
 }
 
 // headerValue drops line breaks, so a value can never add a header of its own.

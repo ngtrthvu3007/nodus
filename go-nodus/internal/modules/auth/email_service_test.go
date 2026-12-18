@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go-nodus/internal/db"
+	"go-nodus/internal/httpx"
 )
 
 // takeLinkToken waits for the next email (sent in the background) and returns the token of its link to path.
@@ -34,15 +35,18 @@ func takeLinkToken(t *testing.T, service *Service, path string) string {
 	}
 }
 
+// expectNoEmail waits for the work left running after the request (it uses the test's transaction), then checks that
+// it sent nothing.
 func expectNoEmail(t *testing.T, service *Service) {
 	t.Helper()
 
+	service.background.Wait()
 	sender, _ := service.emails.Sender.(fakeSender)
 
 	select {
 	case message := <-sender.messages:
 		t.Fatalf("an email was sent: %q", message.Subject)
-	case <-time.After(200 * time.Millisecond):
+	default:
 	}
 }
 
@@ -135,6 +139,24 @@ func TestForgotPasswordUnknownEmail(t *testing.T) {
 	expectNoEmail(t, service)
 }
 
+// An account without a password (OAuth only) gets no reset link, with the same answer as any other email.
+func TestForgotPasswordWithoutPassword(t *testing.T) {
+	service := newTestService(t, newLimiters(100, 100))
+	email := newEmail()
+
+	err := service.db.Create(&db.User{Email: email}).Error
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+
+	err = service.ForgotPassword(context.Background(), forgotPasswordRequest{Email: email}, testClient)
+	if err != nil {
+		t.Fatalf("account without password = %v, want the same answer as any other", err)
+	}
+
+	expectNoEmail(t, service)
+}
+
 // A reset sets the password, verifies the email, ends every session and revokes every token.
 func TestResetPassword(t *testing.T) {
 	service := newTestService(t, newLimiters(100, 100))
@@ -200,6 +222,42 @@ func TestResetPassword(t *testing.T) {
 	err = service.ResetPassword(ctx, resetPasswordRequest{Token: token, Password: newPassword})
 	if !errors.Is(err, errInvalidEmailToken) {
 		t.Fatalf("second use = %v, want invalid_token", err)
+	}
+}
+
+// Failed logins counted for the email are forgotten after a reset, so the owner can sign in with the new password.
+func TestResetPasswordUnblocksLogin(t *testing.T) {
+	service := newTestService(t, newLimiters(2, 100))
+	ctx := context.Background()
+	email := newEmail()
+	registerTestUser(t, service, email)
+	takeLinkToken(t, service, "/verify-email")
+
+	for range 2 {
+		_, _ = login(service, email, "wrong horse battery staple")
+	}
+
+	_, err := login(service, email, testPassword)
+	if !errors.Is(err, httpx.ErrRateLimited) {
+		t.Fatalf("login past the limit = %v, want rate_limited", err)
+	}
+
+	err = service.ForgotPassword(ctx, forgotPasswordRequest{Email: email}, testClient)
+	if err != nil {
+		t.Fatalf("forgot: %v", err)
+	}
+
+	newPassword := "another horse battery staple"
+	request := resetPasswordRequest{Token: takeLinkToken(t, service, "/reset-password"), Password: newPassword}
+
+	err = service.ResetPassword(ctx, request)
+	if err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+
+	_, err = login(service, email, newPassword)
+	if err != nil {
+		t.Fatalf("login after reset = %v, want it to work", err)
 	}
 }
 

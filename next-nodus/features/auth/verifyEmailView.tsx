@@ -3,11 +3,9 @@
 import { Button, Spin } from "antd";
 import { useRouter } from "next/navigation";
 import { Suspense } from "react";
-import { API_ERROR_CODE, PAGE_ROUTES } from "@/shared/constants";
-import { useToast } from "@/shared/hooks";
+import { PAGE_ROUTES } from "@/shared/constants";
 import { AuthCard } from "./components";
 import { VERIFY_STATUS, useCurrentUser, useResendVerificationEmail, useVerifyEmailLink } from "./hooks";
-import { hasErrorCode } from "./lib/currentUser";
 
 const TITLES = {
   [VERIFY_STATUS.pending]: "Verifying your email",
@@ -18,12 +16,20 @@ const TITLES = {
 
 const MESSAGE_CLASS = "text-center text-ui text-fg-muted";
 
+const ResendButton = ({ email }: { email: string }) => {
+  const resend = useResendVerificationEmail(email);
+
+  return (
+    <Button type="primary" block loading={resend.isSending} onClick={resend.send}>
+      Send a new link
+    </Button>
+  );
+};
+
 // What a link that does not work leads to depends on who is signed in on this browser: a new link needs a session.
 const NewLinkAction = () => {
   const router = useRouter();
-  const toast = useToast();
-  const { data: user, refetch } = useCurrentUser();
-  const resend = useResendVerificationEmail();
+  const { data: user } = useCurrentUser();
 
   if (user?.emailVerified) {
     return (
@@ -44,21 +50,7 @@ const NewLinkAction = () => {
     );
   }
 
-  const sendLink = () =>
-    resend.mutate(undefined, {
-      onSuccess: () => toast.success(`We sent a new link to ${user.email}.`),
-      // Verified meanwhile: GET /me again turns this into "already verified".
-      onError: (error) => {
-        if (hasErrorCode(error, API_ERROR_CODE.alreadyVerified)) void refetch();
-        else toast.error(error);
-      },
-    });
-
-  return (
-    <Button type="primary" block loading={resend.isPending} onClick={sendLink}>
-      Send a new link
-    </Button>
-  );
+  return <ResendButton email={user.email} />;
 };
 
 const VerifyEmailContent = () => {

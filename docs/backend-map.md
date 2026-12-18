@@ -40,7 +40,7 @@ go-nodus/
 │   │   ├── link/          # wiki-link: backlink, autocomplete, headings, RelinkWorkspace
 │   │   └── export/        # tải doc, nhiều doc, folder về file markdown (layout, đặt tên, ghi zip streaming)
 │   ├── ratelimit/         # Attempt: đếm và kiểm tra số lần theo key trong một thao tác, cửa sổ cố định, trong bộ nhớ
-│   ├── mail/              # Sender: gửi email text qua SMTP (STARTTLS), hoặc LogSender ghi ra log khi không có SMTP_HOST
+│   ├── mail/              # Sender: gửi email text qua SMTP (STARTTLS bắt buộc, trừ localhost), hoặc LogSender ghi ra log khi không có SMTP_HOST
 │   ├── apidocs/           # Swagger do `make swagger` sinh từ annotation (không sửa tay)
 │   ├── config/config.go   # biến môi trường
 │   └── db/
