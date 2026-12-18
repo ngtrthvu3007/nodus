@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"go-nodus/internal/httpx"
+	"go-nodus/internal/mail"
 	"go-nodus/internal/modules/auth"
 	"go-nodus/internal/modules/doc"
 	"go-nodus/internal/modules/export"
@@ -30,6 +31,12 @@ const (
 	reauthAttemptsPerUser = 5
 	reauthWindow          = 15 * time.Minute
 
+	// Emails a user can ask for: a new verification link, a password reset link (per IP and per email).
+	verificationResendsPerUser = 3
+	passwordResetsPerIP        = 10
+	passwordResetsPerEmail     = 3
+	emailLinkWindow            = time.Hour
+
 	// Members an owner may try to add, found or not, so the route cannot probe which emails have accounts.
 	memberAddsPerUser = 20
 	memberAddWindow   = 15 * time.Minute
@@ -42,19 +49,24 @@ const maxConcurrentPasswordHashes = 4
 type apiModules struct {
 	authenticate gin.HandlerFunc
 	modules      []httpx.Module
-	// For the job that deletes ended sessions.
+	// For the jobs that delete ended sessions and email links.
 	authService *auth.Service
 }
 
-// buildModules constructs every API module with its dependencies.
-func buildModules(database *gorm.DB, allowedOrigin string) apiModules {
+// buildModules constructs every API module with its dependencies. Emailed links point to allowedOrigin, the frontend.
+func buildModules(database *gorm.DB, allowedOrigin string, mailSender mail.Sender) apiModules {
 	limiters := auth.Limiters{
-		LoginPerEmail: ratelimit.New(loginAttemptsPerEmail, loginWindow),
-		LoginPerIP:    ratelimit.New(loginAttemptsPerIP, loginWindow),
-		RegisterPerIP: ratelimit.New(registrationsPerIP, registrationWindow),
-		ReauthPerUser: ratelimit.New(reauthAttemptsPerUser, reauthWindow),
+		LoginPerEmail:             ratelimit.New(loginAttemptsPerEmail, loginWindow),
+		LoginPerIP:                ratelimit.New(loginAttemptsPerIP, loginWindow),
+		RegisterPerIP:             ratelimit.New(registrationsPerIP, registrationWindow),
+		ReauthPerUser:             ratelimit.New(reauthAttemptsPerUser, reauthWindow),
+		ResendVerificationPerUser: ratelimit.New(verificationResendsPerUser, emailLinkWindow),
+		ForgotPasswordPerIP:       ratelimit.New(passwordResetsPerIP, emailLinkWindow),
+		ForgotPasswordPerEmail:    ratelimit.New(passwordResetsPerEmail, emailLinkWindow),
 	}
-	authService := auth.NewService(database, limiters, auth.NewPasswordHasher(maxConcurrentPasswordHashes))
+	emails := auth.EmailSettings{Sender: mailSender, AppURL: allowedOrigin}
+	hasher := auth.NewPasswordHasher(maxConcurrentPasswordHashes)
+	authService := auth.NewService(database, limiters, hasher, emails)
 	authHandler := auth.NewHandler(authService, allowedOrigin)
 
 	// One permission check (workspace.CanAccess) for every docs route; Guard runs it on routes with :workspaceId.

@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"go-nodus/internal/httpx"
+	"go-nodus/internal/mail"
 )
 
 // The access matrix of NOD-63, through the real wiring (buildModules) and HTTP.
@@ -35,6 +37,8 @@ func TestMain(m *testing.M) {
 type testAPI struct {
 	t      *testing.T
 	router *gin.Engine
+	// The test's transaction, to set up rows the API has no route for (a verified email).
+	db *gorm.DB
 }
 
 // credential is the header a client sends: a session cookie or a Bearer token.
@@ -82,9 +86,9 @@ func newTestAPI(t *testing.T) *testAPI {
 		}
 	})
 
-	built := buildModules(tx, testOrigin)
+	built := buildModules(tx, testOrigin, mail.LogSender{})
 
-	return &testAPI{t: t, router: httpx.NewRouter(testOrigin, built.authenticate, built.modules...)}
+	return &testAPI{t: t, router: httpx.NewRouter(testOrigin, built.authenticate, built.modules...), db: tx}
 }
 
 func (api *testAPI) send(method string, path string, who credential, body any) *httptest.ResponseRecorder {
@@ -163,6 +167,12 @@ func (api *testAPI) register() testUser {
 		if cookie.Name == "nodus_session" {
 			user.session = credential{header: "Cookie", value: cookie.Name + "=" + cookie.Value}
 		}
+	}
+
+	// These tests are about access, not verification: without it every route but /me answers email_not_verified.
+	err := api.db.Table("users").Where("id = ?", user.id).Update("email_verified_at", time.Now()).Error
+	if err != nil {
+		api.t.Fatalf("verify email: %v", err)
 	}
 
 	user.workspace = api.listWorkspaces(user.session)[0].ID

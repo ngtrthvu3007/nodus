@@ -1,8 +1,10 @@
 package auth
 
 import (
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -12,11 +14,28 @@ import (
 
 // Routes answered without signing in. An unknown route (empty path) passes so it gets its 404.
 var publicRoutes = map[string]bool{
-	"":               true,
-	"/health":        true,
-	"/swagger/*any":  true,
-	"/auth/register": true,
-	"/auth/login":    true,
+	"":                      true,
+	"/health":               true,
+	"/swagger/*any":         true,
+	"/auth/register":        true,
+	"/auth/login":           true,
+	"/auth/verify-email":    true,
+	"/auth/password/forgot": true,
+	"/auth/password/reset":  true,
+}
+
+// Routes a signed-in user whose email is not verified may still call; every other one answers 403 email_not_verified.
+// Keys are "METHOD route pattern", like tokenRoutes.
+var unverifiedRoutes = map[string]bool{
+	"GET /me":                        true,
+	"POST /auth/logout":              true,
+	"POST /auth/logout-all":          true,
+	"POST /auth/verify-email/resend": true,
+}
+
+// UnverifiedRoutes lists the routes open to an unverified email, sorted, for tests.
+func UnverifiedRoutes() []string {
+	return slices.Sorted(maps.Keys(unverifiedRoutes))
 }
 
 // Authenticate runs on every route. It checks the Origin of writes, then reads `Authorization: Bearer <token>`
@@ -44,6 +63,12 @@ func (handler *Handler) Authenticate() gin.HandlerFunc {
 		isToken := principal.AuthMethod == AuthMethodToken
 		if isToken && !AllowsToken(ginContext.Request.Method, ginContext.FullPath()) {
 			httpx.AbortWithError(ginContext, httpx.ErrForbidden)
+			return
+		}
+
+		// Sessions and tokens alike, after 401 and before membership (404).
+		if !principal.EmailVerified && !unverifiedRoutes[ginContext.Request.Method+" "+ginContext.FullPath()] {
+			httpx.AbortWithError(ginContext, errEmailNotVerified)
 			return
 		}
 

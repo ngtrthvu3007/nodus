@@ -24,10 +24,14 @@ func NewHandler(service *Service, allowedOrigin string) *Handler {
 func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 	router.POST("/auth/register", httpx.ParseJSONBody[registerRequest](), handler.registerUser)
 	router.POST("/auth/login", httpx.ParseJSONBody[loginRequest](), handler.loginUser)
+	router.POST("/auth/verify-email", httpx.ParseJSONBody[verifyEmailRequest](), handler.confirmEmail)
+	router.POST("/auth/password/forgot", httpx.ParseJSONBody[forgotPasswordRequest](), handler.sendPasswordResetLink)
+	router.POST("/auth/password/reset", httpx.ParseJSONBody[resetPasswordRequest](), handler.setNewPassword)
 
 	// Session only: none of these is in tokenRoutes, so a token gets 403.
 	router.POST("/auth/logout", handler.logoutSession)
 	router.POST("/auth/logout-all", handler.logoutAllSessions)
+	router.POST("/auth/verify-email/resend", handler.resendVerificationEmail)
 	router.GET("/me", handler.getCurrentUser)
 	router.GET("/tokens", handler.getTokenList)
 	router.POST("/tokens", httpx.ParseJSONBody[createTokenRequest](), handler.issueToken)

@@ -14,6 +14,16 @@ type Config struct {
 	AllowedOrigin string
 	// Reverse proxies (IPs or CIDRs) whose X-Forwarded-For is believed. Empty: none, the connection's IP is used.
 	TrustedProxies []string
+	SMTP           SMTP
+}
+
+// SMTP is the server that sends one-time links. Host empty: emails are only written to the log (local development).
+type SMTP struct {
+	Host     string
+	Port     string
+	Username string
+	Password string
+	From     string
 }
 
 func Load() (Config, error) {
@@ -29,11 +39,24 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("ALLOWED_ORIGIN is not set")
 	}
 
+	smtpConfig := SMTP{
+		Host:     getEnv("SMTP_HOST", ""),
+		Port:     getEnv("SMTP_PORT", "587"),
+		Username: getEnv("SMTP_USERNAME", ""),
+		Password: getEnv("SMTP_PASSWORD", ""),
+		From:     getEnv("SMTP_FROM", ""),
+	}
+
+	if smtpConfig.Host != "" && smtpConfig.From == "" {
+		return Config{}, fmt.Errorf("SMTP_FROM is not set")
+	}
+
 	return Config{
 		DatabaseURL:    databaseURL,
 		Port:           getEnv("PORT", "8080"),
 		AllowedOrigin:  allowedOrigin,
 		TrustedProxies: splitList(getEnv("TRUSTED_PROXIES", "")),
+		SMTP:           smtpConfig,
 	}, nil
 }
 

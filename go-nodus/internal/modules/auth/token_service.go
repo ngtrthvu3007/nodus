@@ -109,6 +109,15 @@ func (service *Service) RevokeToken(ctx context.Context, userID uuid.UUID, token
 	return nil
 }
 
+// tokenRow is a live token with whether its user verified their email, read in one query.
+type tokenRow struct {
+	ID              uuid.UUID
+	UserID          uuid.UUID
+	Scope           string
+	LastUsedAt      *time.Time
+	EmailVerifiedAt *time.Time
+}
+
 // ResolveToken finds the live token of a Bearer value.
 func (service *Service) ResolveToken(ctx context.Context, token string) (Principal, error) {
 	if !isToken(token) {
@@ -117,8 +126,16 @@ func (service *Service) ResolveToken(ctx context.Context, token string) (Princip
 
 	database := service.db.WithContext(ctx)
 
-	var record db.PersonalAccessToken
-	err := database.Where("token_hash = ? AND revoked_at IS NULL", hashSecret(token)).First(&record).Error
+	var record tokenRow
+	err := database.Table("personal_access_tokens").
+		Select("personal_access_tokens.id, personal_access_tokens.user_id, personal_access_tokens.scope, "+
+			"personal_access_tokens.last_used_at, users.email_verified_at").
+		Joins("JOIN users ON users.id = personal_access_tokens.user_id").
+		Where(
+			"personal_access_tokens.token_hash = ? AND personal_access_tokens.revoked_at IS NULL",
+			hashSecret(token),
+		).
+		Take(&record).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return Principal{}, errUnauthenticated
 	}
@@ -132,7 +149,12 @@ func (service *Service) ResolveToken(ctx context.Context, token string) (Princip
 		touchLastUsed(ctx, database.Model(&db.PersonalAccessToken{}).Where("id = ?", record.ID), now)
 	}
 
-	return Principal{UserID: record.UserID, AuthMethod: AuthMethodToken, Scope: record.Scope}, nil
+	return Principal{
+		UserID:        record.UserID,
+		AuthMethod:    AuthMethodToken,
+		Scope:         record.Scope,
+		EmailVerified: record.EmailVerifiedAt != nil,
+	}, nil
 }
 
 // checkUserPassword re-authenticates a signed-in user. A wrong password is 403, not 401,
