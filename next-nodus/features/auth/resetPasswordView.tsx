@@ -18,7 +18,10 @@ const ResetPasswordContent = () => {
   if (form.isLinkInvalid) {
     return (
       <AuthCard title="This link does not work">
-        <p className="text-center text-ui text-fg-muted">The link is invalid, has expired or was already used.</p>
+        <p className="text-center text-ui text-fg-muted">
+          The link is invalid, has expired or was already used. If you reloaded this page, open the link in your email
+          again.
+        </p>
         <Link href={PAGE_ROUTES.forgotPassword} className="text-center">
           Get a new link
         </Link>

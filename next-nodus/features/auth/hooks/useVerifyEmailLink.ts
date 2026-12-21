@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { API_ERROR_CODE } from "@/shared/constants";
-import { hasErrorCode } from "../lib/currentUser";
+import { hasErrorCode } from "@/shared/libs/httpClient";
 import { useVerifyEmail } from "./useEmailLinks";
 import { useLinkToken } from "./useLinkToken";
 

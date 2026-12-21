@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { requestPasswordReset, resendVerificationEmail, resetPassword, verifyEmail } from "@/api";
 import { API_ERROR_CODE, PAGE_ROUTES } from "@/shared/constants";
 import { useToast } from "@/shared/hooks";
-import { CURRENT_USER_KEY, hasErrorCode } from "../lib/currentUser";
+import { hasErrorCode } from "@/shared/libs/httpClient";
+import { CURRENT_USER_KEY } from "../lib/currentUser";
 
 // The user (if signed in on this browser) is now verified: GET /me again lets SessionGate open the app.
 export const useVerifyEmail = () => {

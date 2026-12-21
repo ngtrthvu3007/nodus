@@ -69,6 +69,12 @@ func NewService(database *gorm.DB, limiters Limiters, hasher *PasswordHasher, em
 	return &Service{db: database, limiters: limiters, hasher: hasher, emails: emails}
 }
 
+// WaitBackground waits for the emails still being sent; each one ends within emailSendTimeout. Shutdown calls it
+// before closing the database, so a link the API already answered for is still sent.
+func (service *Service) WaitBackground() {
+	service.background.Wait()
+}
+
 // Register creates the account, its personal workspace (the user is owner), a session and a verification link, in
 // one transaction. The link is emailed after the commit.
 func (service *Service) Register(ctx context.Context, request registerRequest, client clientInfo) (signedIn, error) {

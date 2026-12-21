@@ -5,10 +5,9 @@ import { z } from "zod";
 import { API_ERROR_CODE } from "@/shared/constants";
 import { useToast } from "@/shared/hooks";
 import { toFieldErrors } from "@/shared/libs/fieldErrors";
-import type { ApiError } from "@/shared/libs/httpClient";
+import { hasErrorCode, type ApiError } from "@/shared/libs/httpClient";
 import { AUTH_MODE, type AuthMode } from "../lib/authMode";
 import { emailSchema, newPasswordSchema } from "../lib/authSchemas";
-import { hasErrorCode } from "../lib/currentUser";
 import { useSignIn } from "./useAuthMutations";
 
 const SCHEMAS = {

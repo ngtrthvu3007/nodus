@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { API_ERROR_CODE } from "@/shared/constants";
 import { useToast } from "@/shared/hooks";
+import { hasErrorCode } from "@/shared/libs/httpClient";
 import { newPasswordSchema } from "../lib/authSchemas";
-import { hasErrorCode } from "../lib/currentUser";
 import { useResetPassword } from "./useEmailLinks";
 import { useLinkToken } from "./useLinkToken";
 

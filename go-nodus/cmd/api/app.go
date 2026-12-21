@@ -75,6 +75,7 @@ func (application *app) run(ctx context.Context) error {
 
 	select {
 	case err := <-serveErr:
+		application.authService.WaitBackground()
 		return errors.Join(err, application.closeDB())
 	case <-ctx.Done():
 	}
@@ -83,7 +84,11 @@ func (application *app) run(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
-	return errors.Join(application.server.Shutdown(shutdownCtx), application.closeDB())
+	shutdownErr := application.server.Shutdown(shutdownCtx)
+	// Requests that already answered (forgot password, register) may still be sending their email and need the DB.
+	application.authService.WaitBackground()
+
+	return errors.Join(shutdownErr, application.closeDB())
 }
 
 func (application *app) closeDB() error {
