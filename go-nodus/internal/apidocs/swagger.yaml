@@ -42,12 +42,22 @@ definitions:
     properties:
       email:
         type: string
+      emailVerified:
+        type: boolean
       id:
         type: string
       workspaces:
         items:
           $ref: '#/definitions/auth.WorkspaceSummary'
         type: array
+    type: object
+  auth.forgotPasswordRequest:
+    properties:
+      email:
+        maxLength: 254
+        type: string
+    required:
+    - email
     type: object
   auth.loginRequest:
     properties:
@@ -71,6 +81,17 @@ definitions:
     - email
     - password
     type: object
+  auth.resetPasswordRequest:
+    properties:
+      password:
+        type: string
+      token:
+        maxLength: 100
+        type: string
+    required:
+    - password
+    - token
+    type: object
   auth.tokenResponse:
     properties:
       createdAt:
@@ -88,8 +109,18 @@ definitions:
     properties:
       email:
         type: string
+      emailVerified:
+        type: boolean
       id:
         type: string
+    type: object
+  auth.verifyEmailRequest:
+    properties:
+      token:
+        maxLength: 100
+        type: string
+    required:
+    - token
     type: object
   doc.createDocRequest:
     properties:
@@ -501,6 +532,50 @@ paths:
       summary: Sign out of every device, this one included; tokens stay valid
       tags:
       - auth
+  /auth/password/forgot:
+    post:
+      parameters:
+      - description: Email of the account
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.forgotPasswordRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+      summary: Email a password reset link; answers 204 whether the email has an account
+        or not
+      tags:
+      - auth
+  /auth/password/reset:
+    post:
+      parameters:
+      - description: Token from the link and the new password (12-64 characters)
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.resetPasswordRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+      summary: Set a new password with the token of the emailed link; signs out everywhere
+        and revokes every token
+      tags:
+      - auth
   /auth/register:
     post:
       parameters:
@@ -534,6 +609,50 @@ paths:
             $ref: '#/definitions/httpx.ErrorBody'
       summary: Create an account with its personal workspace, and sign in (sets the
         nodus_session cookie)
+      tags:
+      - auth
+  /auth/verify-email:
+    post:
+      parameters:
+      - description: Token from the link
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.verifyEmailRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+      summary: Verify the email with the token of the emailed link (the link's user,
+        whoever is signed in)
+      tags:
+      - auth
+  /auth/verify-email/resend:
+    post:
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/httpx.ErrorBody'
+      summary: Email a new verification link; the previous links stop working
       tags:
       - auth
   /docs/{id}:

@@ -8,20 +8,24 @@ import (
 	"github.com/google/uuid"
 
 	"go-nodus/internal/httpx"
+	"go-nodus/internal/mail"
 	"go-nodus/internal/modules/auth"
 )
 
 // Routes answered before any credential is read.
 var publicRoutes = map[string]bool{
-	"GET /health":         true,
-	"POST /auth/register": true,
-	"POST /auth/login":    true,
+	"GET /health":                true,
+	"POST /auth/register":        true,
+	"POST /auth/login":           true,
+	"POST /auth/verify-email":    true,
+	"POST /auth/password/forgot": true,
+	"POST /auth/password/reset":  true,
 }
 
 // Every entry of auth's tokenRoutes must be a route that exists: a typo there would silently close a docs route to
 // tokens. No database is needed, so this runs in CI.
 func TestTokenRoutesExist(t *testing.T) {
-	built := buildModules(nil, testOrigin)
+	built := buildModules(nil, testOrigin, mail.LogSender{})
 	router := httpx.NewRouter(testOrigin, built.authenticate, built.modules...)
 
 	registered := map[string]bool{}
@@ -32,6 +36,13 @@ func TestTokenRoutesExist(t *testing.T) {
 	for _, route := range auth.TokenRoutes() {
 		if !registered[route] {
 			t.Errorf("tokenRoutes lists %q, which is not a registered route", route)
+		}
+	}
+
+	// A typo here would lock unverified users out of /me and the resend route.
+	for _, route := range auth.UnverifiedRoutes() {
+		if !registered[route] {
+			t.Errorf("unverifiedRoutes lists %q, which is not a registered route", route)
 		}
 	}
 }

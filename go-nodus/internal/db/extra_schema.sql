@@ -24,5 +24,8 @@ ALTER TABLE "public"."workspace_members" ADD CONSTRAINT "workspace_members_role"
 -- A token reads docs, or reads and writes them.
 ALTER TABLE "public"."personal_access_tokens" ADD CONSTRAINT "personal_access_tokens_scope" CHECK ("scope" IN ('docs:read', 'docs:write'));
 
+-- An email link verifies the email or resets the password.
+ALTER TABLE "public"."email_tokens" ADD CONSTRAINT "email_tokens_kind" CHECK ("kind" IN ('verify', 'reset'));
+
 -- The app stores emails trimmed and lowercased (auth.NormalizeEmail); the unique index relies on it.
 ALTER TABLE "public"."users" ADD CONSTRAINT "users_email_lowercase" CHECK ("email" = lower("email"));

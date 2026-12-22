@@ -28,7 +28,10 @@ export class ApiError extends Error {
   }
 }
 
-const isApiResponse = (body: unknown): body is ApiResponse<unknown> =>
+export const hasErrorCode = (error: unknown, code: string): error is ApiError =>
+  error instanceof ApiError && error.code === code;
+
+const isApiResponse =(body: unknown): body is ApiResponse<unknown> =>
   typeof body === "object" && body !== null && "success" in body;
 
 type SendInput = { method: string; path: string; body?: unknown; options?: RequestOptions };

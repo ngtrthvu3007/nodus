@@ -109,6 +109,20 @@ type Session struct {
 	User *User `gorm:"constraint:OnDelete:CASCADE"`
 }
 
+// EmailToken is a one-time link sent by email (verify the email, reset the password); only its SHA-256 is stored.
+// The migration adds the CHECK on kind by hand.
+type EmailToken struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	UserID    uuid.UUID `gorm:"type:uuid;not null;index"`
+	Kind      string    `gorm:"not null"`
+	TokenHash string    `gorm:"not null;uniqueIndex"`
+	ExpiresAt time.Time `gorm:"not null;index"`
+	UsedAt    *time.Time
+	CreatedAt time.Time `gorm:"not null;default:now()"`
+
+	User *User `gorm:"constraint:OnDelete:CASCADE"`
+}
+
 // PersonalAccessToken lets a tool outside the browser call the API; only the SHA-256 of the token is stored.
 // The migration adds the CHECK on scope by hand.
 type PersonalAccessToken struct {

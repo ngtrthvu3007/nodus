@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +14,7 @@ import (
 
 	"go-nodus/internal/db"
 	"go-nodus/internal/httpx"
+	"go-nodus/internal/mail"
 	"go-nodus/internal/ratelimit"
 )
 
@@ -42,19 +44,39 @@ type Limiters struct {
 	RegisterPerIP *ratelimit.Limiter
 	// Wrong passwords when creating a token, per signed-in user.
 	ReauthPerUser *ratelimit.Limiter
+	// Emails asked for: a new verification link per user, a reset link per IP and per email.
+	ResendVerificationPerUser *ratelimit.Limiter
+	ForgotPasswordPerIP       *ratelimit.Limiter
+	ForgotPasswordPerEmail    *ratelimit.Limiter
+}
+
+// EmailSettings is how one-time links are sent, and the frontend origin they point to.
+type EmailSettings struct {
+	Sender mail.Sender
+	AppURL string
 }
 
 type Service struct {
 	db       *gorm.DB
 	limiters Limiters
 	hasher   *PasswordHasher
+	emails   EmailSettings
+	// Work left running after a request answered (emails, reset links), so tests can wait for it.
+	background sync.WaitGroup
 }
 
-func NewService(database *gorm.DB, limiters Limiters, hasher *PasswordHasher) *Service {
-	return &Service{db: database, limiters: limiters, hasher: hasher}
+func NewService(database *gorm.DB, limiters Limiters, hasher *PasswordHasher, emails EmailSettings) *Service {
+	return &Service{db: database, limiters: limiters, hasher: hasher, emails: emails}
 }
 
-// Register creates the account, its personal workspace (the user is owner) and a session, in one transaction.
+// WaitBackground waits for the emails still being sent; each one ends within emailSendTimeout. Shutdown calls it
+// before closing the database, so a link the API already answered for is still sent.
+func (service *Service) WaitBackground() {
+	service.background.Wait()
+}
+
+// Register creates the account, its personal workspace (the user is owner), a session and a verification link, in
+// one transaction. The link is emailed after the commit.
 func (service *Service) Register(ctx context.Context, request registerRequest, client clientInfo) (signedIn, error) {
 	if !service.limiters.RegisterPerIP.Attempt(client.IP) {
 		return signedIn{}, httpx.ErrRateLimited
@@ -73,7 +95,7 @@ func (service *Service) Register(ctx context.Context, request registerRequest, c
 
 	user := db.User{Email: NormalizeEmail(request.Email), PasswordHash: &passwordHash}
 
-	var sessionToken string
+	var sessionToken, verifyToken string
 	err = service.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		err := tx.Create(&user).Error
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
@@ -89,6 +111,11 @@ func (service *Service) Register(ctx context.Context, request registerRequest, c
 			return err
 		}
 
+		verifyToken, err = issueEmailToken(tx, user.ID, emailTokenVerify)
+		if err != nil {
+			return err
+		}
+
 		sessionToken, err = replaceSession(tx, user.ID, client)
 		return err
 	})
@@ -96,6 +123,8 @@ func (service *Service) Register(ctx context.Context, request registerRequest, c
 	if err != nil {
 		return signedIn{}, err
 	}
+
+	service.sendInBackground(ctx, service.buildVerifyMessage(user.Email, verifyToken))
 
 	return signedIn{user: toUserResponse(user), sessionToken: sessionToken}, nil
 }
@@ -178,7 +207,12 @@ func (service *Service) GetUser(ctx context.Context, userID uuid.UUID) (currentU
 		return currentUserResponse{}, err
 	}
 
-	return currentUserResponse{ID: user.ID, Email: user.Email, Workspaces: workspaces}, nil
+	return currentUserResponse{
+		ID:            user.ID,
+		Email:         user.Email,
+		EmailVerified: user.EmailVerifiedAt != nil,
+		Workspaces:    workspaces,
+	}, nil
 }
 
 // ListWorkspaces is every workspace the user is a member of, with their role, oldest first.
@@ -197,16 +231,31 @@ func ListWorkspaces(tx *gorm.DB, userID uuid.UUID) ([]WorkspaceSummary, error) {
 	return workspaces, err
 }
 
+// sessionRow is a live session with whether its user verified their email, read in one query.
+type sessionRow struct {
+	ID              uuid.UUID
+	UserID          uuid.UUID
+	LastUsedAt      time.Time
+	EmailVerifiedAt *time.Time
+}
+
 // ResolveSession finds the live session of a cookie value.
 func (service *Service) ResolveSession(ctx context.Context, sessionToken string) (Principal, error) {
 	database := service.db.WithContext(ctx)
 	now := time.Now()
 	idleSince := now.Add(-sessionIdleTimeout)
 
-	var session db.Session
-	err := database.
-		Where("token_hash = ? AND expires_at > ? AND last_used_at > ?", hashSecret(sessionToken), now, idleSince).
-		First(&session).Error
+	var session sessionRow
+	err := database.Table("sessions").
+		Select("sessions.id, sessions.user_id, sessions.last_used_at, users.email_verified_at").
+		Joins("JOIN users ON users.id = sessions.user_id").
+		Where(
+			"sessions.token_hash = ? AND sessions.expires_at > ? AND sessions.last_used_at > ?",
+			hashSecret(sessionToken),
+			now,
+			idleSince,
+		).
+		Take(&session).Error
 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return Principal{}, errUnauthenticated
@@ -220,7 +269,12 @@ func (service *Service) ResolveSession(ctx context.Context, sessionToken string)
 		touchLastUsed(ctx, database.Model(&db.Session{}).Where("id = ?", session.ID), now)
 	}
 
-	return Principal{UserID: session.UserID, AuthMethod: AuthMethodSession, SessionID: session.ID}, nil
+	return Principal{
+		UserID:        session.UserID,
+		AuthMethod:    AuthMethodSession,
+		SessionID:     session.ID,
+		EmailVerified: session.EmailVerifiedAt != nil,
+	}, nil
 }
 
 // touchLastUsed records when a session or token was last used. It is bookkeeping, not part of the request: a failure
@@ -333,5 +387,5 @@ func NormalizeEmail(email string) string {
 }
 
 func toUserResponse(user db.User) userResponse {
-	return userResponse{ID: user.ID, Email: user.Email}
+	return userResponse{ID: user.ID, Email: user.Email, EmailVerified: user.EmailVerifiedAt != nil}
 }

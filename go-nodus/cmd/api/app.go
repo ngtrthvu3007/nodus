@@ -17,6 +17,7 @@ import (
 	_ "go-nodus/internal/apidocs"
 	"go-nodus/internal/config"
 	"go-nodus/internal/httpx"
+	"go-nodus/internal/mail"
 	"go-nodus/internal/modules/auth"
 )
 
@@ -37,7 +38,7 @@ func newApp(cfg config.Config) (*app, error) {
 		return nil, err
 	}
 
-	built := buildModules(database, cfg.AllowedOrigin)
+	built := buildModules(database, cfg.AllowedOrigin, newMailSender(cfg.SMTP))
 	router := httpx.NewRouter(cfg.AllowedOrigin, built.authenticate, built.modules...)
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
@@ -63,6 +64,7 @@ func newApp(cfg config.Config) (*app, error) {
 func (application *app) run(ctx context.Context) error {
 	// Stops with the server: ctx ends on SIGINT/SIGTERM.
 	go runEvery(ctx, sessionCleanupInterval, application.deleteEndedSessions)
+	go runEvery(ctx, emailTokenCleanupInterval, application.deleteEndedEmailTokens)
 
 	serveErr := make(chan error, 1)
 	go func() {
@@ -73,6 +75,7 @@ func (application *app) run(ctx context.Context) error {
 
 	select {
 	case err := <-serveErr:
+		application.authService.WaitBackground()
 		return errors.Join(err, application.closeDB())
 	case <-ctx.Done():
 	}
@@ -81,7 +84,11 @@ func (application *app) run(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
-	return errors.Join(application.server.Shutdown(shutdownCtx), application.closeDB())
+	shutdownErr := application.server.Shutdown(shutdownCtx)
+	// Requests that already answered (forgot password, register) may still be sending their email and need the DB.
+	application.authService.WaitBackground()
+
+	return errors.Join(shutdownErr, application.closeDB())
 }
 
 func (application *app) closeDB() error {
@@ -90,6 +97,23 @@ func (application *app) closeDB() error {
 		return err
 	}
 	return sqlDB.Close()
+}
+
+// newMailSender sends over SMTP, or only writes the emails, one-time links included, to the log when SMTP_HOST is not
+// set (local development).
+func newMailSender(smtpConfig config.SMTP) mail.Sender {
+	if smtpConfig.Host == "" {
+		slog.Warn("SMTP_HOST is not set: emails are written to the log, not sent")
+		return mail.LogSender{}
+	}
+
+	return mail.SMTPSender{
+		Host:     smtpConfig.Host,
+		Port:     smtpConfig.Port,
+		Username: smtpConfig.Username,
+		Password: smtpConfig.Password,
+		From:     smtpConfig.From,
+	}
 }
 
 func openDB(databaseURL string) (*gorm.DB, error) {
