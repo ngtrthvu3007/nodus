@@ -1,11 +1,5 @@
-// A small, careful formatter for the markdown being written: it only touches whitespace and list markers, never the
-// words, and leaves fenced code alone. Running it twice gives the same text.
-//   - no trailing spaces (two spaces before a continuing line stay: it is a line break),
-//   - one blank line at most, none at the start, one newline at the end,
-//   - a blank line around headings and fenced code that start at the left edge,
-//   - `-` for bullet lists (`*` and `+` become `-`),
-//   - tables with one space around each cell and a `---` delimiter row. The columns are not padded to line up: the
-//     editor text is not monospace, so padding would only make the rows long and ragged.
+// Only touches whitespace and list markers, never words or fenced code. Running it twice gives the same text.
+// Tables are not padded to line up: the editor text is not monospace.
 
 const FENCE = /^(\s*)(`{3,}|~{3,})/;
 const HEADING = /^#{1,6}(\s|$)/;
@@ -13,10 +7,10 @@ const RULE = /^\s*([*_-])(\s*\1){2,}\s*$/;
 const BULLET = /^(\s*)[*+](\s+)/;
 const TABLE_ROW = /^ {0,3}\|.*\|\s*$/;
 const DELIMITER_CELL = /^:?-+:?$/;
-// A line that begins a new block: the two spaces before it are not a line break.
+// The two spaces before one of these are not a line break.
 const BLOCK_START = /^\s*(#{1,6}\s|`{3,}|~{3,}|\||[-*+]\s|\d+[.)]\s|>)/;
 
-// Splits on `|` unless it is escaped or inside inline code, and drops the empty cells outside the outer pipes.
+// A `|` that is escaped or inside inline code does not split.
 const splitCells = (row: string) => {
   const cells: string[] = [];
   let current = "";
@@ -110,8 +104,7 @@ export const formatMarkdown = (text: string): string => {
   return output.length ? `${output.join("\n")}\n` : "";
 };
 
-// Where the caret goes after formatting: the same place in the text, counting only what is not whitespace. Next to
-// blank space it keeps its side: at the end of a run of whitespace it stays at the end, even if the run got longer.
+// Counted without whitespace, the only thing whose length formatting changes.
 export const getFormattedCaret = (before: string, caret: number, after: string) => {
   const prefix = before.slice(0, caret);
   const target = prefix.replace(/\s/g, "").length;

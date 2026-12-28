@@ -7,13 +7,12 @@ import { scrollToHeading } from "../lib/markdownDom";
 
 type MarkdownOutlineProps = {
   outline: OutlineItem[];
-  // The element that holds the rendered text: the same heading can exist in two places (the panel and the full screen
-  // view), so the scroll must be limited to one of them.
+  // The same heading can be in the panel and in the full screen view.
   containerRef: RefObject<HTMLElement | null>;
   className?: string;
 };
 
-// The menu is still closing when it is clicked; waiting for it keeps the two motions from overlapping.
+// Waits for the menu to close so the two motions do not overlap.
 const MENU_CLOSE_DELAY = 150;
 
 const goToHeading = (containerRef: MarkdownOutlineProps["containerRef"], slug: string, delay = 0) =>
@@ -21,8 +20,6 @@ const goToHeading = (containerRef: MarkdownOutlineProps["containerRef"], slug: s
     if (containerRef.current) scrollToHeading(containerRef.current, slug, true);
   }, delay);
 
-// "On this page" as a button with a menu of the h2-h3 headings, for a tab bar or a toolbar: it takes no room in the
-// reading column.
 export const MarkdownOutline = ({ outline, containerRef, className }: MarkdownOutlineProps) => {
   const activeSlug = useActiveHeading(containerRef, outline);
 
@@ -50,8 +47,6 @@ export const MarkdownOutline = ({ outline, containerRef, className }: MarkdownOu
   );
 };
 
-// "On this page" as a list that stays in view, for a screen with room to spare: a guide line on the left, the
-// current level in the text color, the sub-headings indented and quieter, and the section being read marked.
 export const MarkdownOutlineNav = ({ outline, containerRef }: MarkdownOutlineProps) => {
   const activeSlug = useActiveHeading(containerRef, outline);
 

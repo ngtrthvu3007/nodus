@@ -1,7 +1,6 @@
 import type { Options } from "rehype-sanitize";
 
-// An explicit allowlist, not an extension of the default GitHub schema: the default lets users set `id` and `name`.
-// No tag or attribute outside this file survives, so users cannot write `class`, `id`, `style` or `on*`.
+// Not GitHub's default schema: it lets users set `id` and `name`.
 
 const HTML_TAGS = [
   "a",
@@ -41,7 +40,7 @@ const HTML_TAGS = [
   "ul",
 ];
 
-// No `use`, `image`, `a` or `style` inside SVG: they can load other files or restyle the page.
+// No `use`, `image`, `a` or `style`: they can load other files or restyle the page.
 // ponytail: no `id` means gradients cannot be referenced with url(#id); allow prefixed ids if docs need them.
 const SVG_TAGS = [
   "svg",
@@ -60,7 +59,7 @@ const SVG_TAGS = [
   "desc",
 ];
 
-// Geometry and paint attributes of SVG (hast uses camelCase names); `width` and `height` also serve <img>.
+// hast uses camelCase names.
 const SHAPE_ATTRIBUTES = [
   "d",
   "cx",
@@ -98,7 +97,7 @@ export const sanitizeSchema: Options = {
   attributes: {
     "*": SHAPE_ATTRIBUTES,
     a: ["href", "title"],
-    // dataMeta carries the fence meta (```ts title="a.ts") from rehypeCodeMeta; it is only shown as a label.
+    // dataMeta: the fence meta from rehypeCodeMeta, only shown as a label.
     code: [["className", /^language-./], "dataMeta"],
     details: ["open"],
     img: ["src", "alt", "title"],
@@ -113,8 +112,8 @@ export const sanitizeSchema: Options = {
     href: ["http", "https", "mailto"],
     src: ["http", "https"],
   },
-  // Only the disabled checkbox of a GFM task list.
+  // Only the checkbox of a GFM task list.
   required: { input: { disabled: true, type: "checkbox" } },
-  // Removed together with their content; any other unknown tag is replaced by its children.
+  // Removed with their content; any other unknown tag is replaced by its children.
   strip: ["script", "style", "iframe", "object", "embed", "form", "foreignObject"],
 };

@@ -8,7 +8,7 @@ export type OutlineItem = {
   slug: string;
 };
 
-// Fixed rule: a heading link written today must still work later (FRD-editor-preview §5).
+// Must not change: saved heading links depend on it (FRD-editor-preview §5).
 export const slugify = (text: string): string =>
   text
     .normalize("NFD")
@@ -18,11 +18,10 @@ export const slugify = (text: string): string =>
     .toLowerCase()
     .replace(/\s+/g, "-");
 
-// Own prefix: users cannot write `id`, and a heading id never collides with an id of the app.
+// A prefix, so a heading id never collides with an id of the app.
 export const HEADING_ID_PREFIX = "nodus-";
 
-// Runs after the HTML filter. Fills `outline` (h2-h3) and gives every heading its id; the same text twice
-// gets -1, -2 in order of appearance.
+// After the HTML filter, which drops `id`.
 export const rehypeHeadings: Plugin<[OutlineItem[]], Root> = (outline) => (tree) => {
   const counts = new Map<string, number>();
 

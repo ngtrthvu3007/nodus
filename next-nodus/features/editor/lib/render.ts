@@ -15,8 +15,7 @@ export type RenderedMarkdown = {
   outline: OutlineItem[];
 };
 
-// Order matters: user HTML is parsed (rehype-raw) and filtered (rehype-sanitize) first. Heading ids and code
-// blocks and wiki-links come after, so nothing the filter would strip (id, class, style) can come from the user.
+// Order matters: ids, classes and styles are added after the filter, so none can come from the user.
 export const renderMarkdown = async (source: string, resolveWikiLink: WikiResolver): Promise<RenderedMarkdown> => {
   const outline: OutlineItem[] = [];
 

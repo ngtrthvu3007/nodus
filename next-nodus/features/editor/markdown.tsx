@@ -11,9 +11,7 @@ import type { WikiResolver } from "./lib/wikiLinks";
 type MarkdownProps = {
   source: string;
   resolveWikiLink: WikiResolver;
-  // The h2-h3 headings of the rendered text, for MarkdownOutline.
   onOutlineChange?: (outline: OutlineItem[]) => void;
-  // Draws the diagrams in this theme instead of the app's.
   mode?: ThemeMode;
 };
 
@@ -34,7 +32,7 @@ export const Markdown = ({ source, resolveWikiLink, onOutlineChange, mode }: Mar
 
   return (
     <>
-      {/* The HTML is built and filtered by renderMarkdown (allowlist), never taken from the user as is. */}
+      {/* Safe: renderMarkdown filters the HTML through an allowlist. */}
       <div
         ref={bodyRef}
         onClick={onClick}

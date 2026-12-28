@@ -3,16 +3,14 @@ import type { RefObject } from "react";
 import type { DocHeading, DocSuggestion } from "@/shared/types";
 import { WIKI_CLOSE, WIKI_HEADING_SEPARATOR, WIKI_OPEN } from "./wikiLinks";
 
-// What the editor needs from the API; the screen around it supplies them.
 export type WikiFetchers = {
   suggest: (query: string) => Promise<DocSuggestion[]>;
   getHeadings: (docId: string) => Promise<DocHeading[]>;
 };
 
-// The link being typed: from "[[" to the caret.
 const OPEN_LINK = /\[\[[^\]\n]*/;
 
-// Inserts the text and its closing brackets, replacing the brackets already there when editing an existing link.
+// Replaces the closing brackets already there when editing a link.
 const applyWikiRef =
   (text: string): Completion["apply"] =>
   (view, _completion, from, to) => {
@@ -33,7 +31,7 @@ const toDocOption = ({ ref, path }: DocSuggestion): Completion => ({
 
 const toHeadingOption = ({ text }: DocHeading): Completion => ({ label: text, apply: applyWikiRef(text) });
 
-// "[[te" suggests docs, "[[Doc#" its headings. filter: false because the server already filtered the docs by "contains".
+// filter: false because the server already filtered the docs.
 export const wikiCompletion =
   (fetchersRef: RefObject<WikiFetchers>): CompletionSource =>
   async (context) => {

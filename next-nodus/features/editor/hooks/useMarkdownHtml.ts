@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import type { RenderedMarkdown } from "../lib/render";
 import type { WikiResolver } from "../lib/wikiLinks";
 
-// The renderer (unified, Shiki) loads on first use, so screens without a doc do not carry it.
-// The previous result stays on screen while a new one is being built. A new resolver renders again: the links changed.
+// The renderer loads on first use, so screens without a doc do not carry it.
 export const useMarkdownHtml = (source: string, resolveWikiLink: WikiResolver) => {
   const [rendered, setRendered] = useState<RenderedMarkdown | null>(null);
   const [failed, setFailed] = useState(false);

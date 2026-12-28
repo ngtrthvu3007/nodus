@@ -5,21 +5,18 @@ import { createElement, createText, isElement } from "./hast";
 export const WIKI_OPEN = "[[";
 export const WIKI_CLOSE = "]]";
 export const WIKI_HEADING_SEPARATOR = "#";
-// Class names also live in app/globals.css.
+// Also in app/globals.css.
 export const WIKI_LINK_CLASS = "nodus-wiki-link";
 export const WIKI_BROKEN_CLASS = "nodus-wiki-broken";
 export const WIKI_BROKEN_TITLE = "No doc or heading matches this link";
 
-// WIKI_OPEN and WIKI_CLOSE around a single line with no brackets.
 const WIKI_PATTERN = /\[\[([^[\]\n]+)\]\]/g;
 
-// heading is null when the link has no `#`.
 export type WikiLink = { ref: string; heading: string | null };
 
-// Returns the href of the target, or null when the link is broken.
+// null: the link is broken.
 export type WikiResolver = (link: WikiLink) => string | null;
 
-// "A/B#Heading" -> { ref: "A/B", heading: "Heading" }. A link with no doc part, like "[[ ]]", is not a link.
 const parseWikiLink = (inner: string): WikiLink | null => {
   const [ref, ...headingParts] = inner.split(WIKI_HEADING_SEPARATOR);
   const heading = headingParts.join(WIKI_HEADING_SEPARATOR).trim();
@@ -57,7 +54,6 @@ const splitText = (value: string, resolve: WikiResolver): ElementContent[] => {
   return nodes;
 };
 
-// No link inside a link, and code keeps the text as written.
 const SKIPPED_TAGS = new Set(["a", "code", "pre"]);
 
 const rewrite = (element: Element, resolve: WikiResolver) => {
@@ -69,7 +65,7 @@ const rewrite = (element: Element, resolve: WikiResolver) => {
   });
 };
 
-// After the HTML filter (users cannot write its classes) and the heading ids (a heading keeps the id of its raw text).
+// After the HTML filter (its classes are ours) and the heading ids (a heading keeps the id of its raw text).
 export const rehypeWikiLinks: Plugin<[WikiResolver], Root> = (resolve) => (tree) => {
   tree.children.filter(isElement).forEach((element) => {
     if (!SKIPPED_TAGS.has(element.tagName)) rewrite(element, resolve);

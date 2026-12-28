@@ -19,7 +19,7 @@ export const createElement = (tagName: string, properties: Properties, children:
   children,
 });
 
-// A visitor may replace `parent.children[index]` one for one; the walk then continues in the replaced node's old children.
+// After a visitor replaces a node, the walk continues in its old children.
 export const visitElements = (parent: Parents, visitor: ElementVisitor) => {
   parent.children.forEach((child, index) => {
     if (!isElement(child)) return;
@@ -29,7 +29,7 @@ export const visitElements = (parent: Parents, visitor: ElementVisitor) => {
   });
 };
 
-// <pre><code class="language-ts">…: the shape remark gives a fenced block.
+// The shape remark gives a fenced block.
 export const getCodeChild = (pre: Element): Element | undefined => {
   const [child] = pre.children;
   const isCode = pre.tagName === "pre" && child?.type === "element" && child.tagName === "code";
