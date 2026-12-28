@@ -3,7 +3,6 @@ package tree
 import (
 	"bytes"
 	"cmp"
-	"context"
 	"slices"
 
 	"github.com/google/uuid"
@@ -19,23 +18,6 @@ type Repository struct {
 
 func NewRepository(database *gorm.DB) *Repository {
 	return &Repository{db: database}
-}
-
-func (repository *Repository) WorkspaceExists(ctx context.Context, workspaceID uuid.UUID) (bool, error) {
-	database := repository.db.WithContext(ctx)
-
-	var count int64
-	err := database.Model(&db.Workspace{}).
-		Where("id = ?", workspaceID).
-		Count(&count).Error
-
-	return count > 0, err
-}
-
-func (repository *Repository) ListNodes(ctx context.Context, workspaceID uuid.UUID) ([]Node, error) {
-	database := repository.db.WithContext(ctx)
-
-	return repository.LoadNodes(database, workspaceID)
 }
 
 func (repository *Repository) LoadNodes(tx *gorm.DB, workspaceID uuid.UUID) ([]Node, error) {

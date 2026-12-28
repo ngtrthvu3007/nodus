@@ -20,16 +20,7 @@ func NewService(repository *Repository) *Service {
 }
 
 func (service *Service) GetTree(ctx context.Context, workspaceID uuid.UUID) ([]Node, error) {
-	exists, err := service.repository.WorkspaceExists(ctx, workspaceID)
-	if err != nil {
-		return nil, err
-	}
-
-	if !exists {
-		return nil, httpx.ErrWorkspaceNotFound
-	}
-
-	return service.repository.ListNodes(ctx, workspaceID)
+	return service.repository.LoadNodes(service.repository.db.WithContext(ctx), workspaceID)
 }
 
 func (service *Service) LoadIndex(tx *gorm.DB, workspaceID uuid.UUID) (*Index, error) {
