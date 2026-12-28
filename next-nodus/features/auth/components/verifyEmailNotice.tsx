@@ -9,7 +9,6 @@ type VerifyEmailNoticeProps = {
   email: string;
 };
 
-// Shown by SessionGate instead of the app while the email is not verified: the API refuses every other route then.
 export const VerifyEmailNotice = ({ email }: VerifyEmailNoticeProps) => {
   const toast = useToast();
   const resend = useResendVerificationEmail(email);

@@ -9,7 +9,6 @@ import { DeleteWorkspaceDialog } from "./deleteWorkspaceDialog";
 
 const SECTION_TITLE_CLASS = "mb-3 text-ui font-semibold";
 
-// Owner only: rename the workspace, or delete it with everything inside. A Personal workspace cannot be deleted.
 export const WorkspaceSettings = ({ workspace }: { workspace: WorkspaceSummary }) => {
   const form = useRenameWorkspaceForm(workspace);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -21,7 +20,7 @@ export const WorkspaceSettings = ({ workspace }: { workspace: WorkspaceSummary }
           Workspace name
         </h2>
         <form noValidate onSubmit={form.submit} className="flex items-start gap-2">
-          {/* The heading above names the field on screen; the label is for screen readers. */}
+          {/* The heading above already names the field. */}
           <FormField label="Workspace name" isLabelHidden error={form.error} className="flex-1">
             {(control) => (
               <Input {...control} value={form.name} onChange={(event) => form.onNameChange(event.target.value)} />

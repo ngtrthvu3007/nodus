@@ -16,10 +16,8 @@ const ACTION = {
 
 const ICON_CLASS = "size-4";
 
-// Only on a page of a workspace: the members page belongs to one.
 const MEMBERS_ITEM = { key: ACTION.members, label: "Members and settings", icon: <UsersIcon className={ICON_CLASS} /> };
 
-// Top of the sidebar: the current workspace, the user's other workspaces, a new workspace, members and tokens.
 export const WorkspaceSwitcher = () => {
   const router = useRouter();
   const { workspaceId, workspaces, current } = useCurrentWorkspace();
@@ -39,7 +37,7 @@ export const WorkspaceSwitcher = () => {
     { key: ACTION.tokens, label: "Access tokens", icon: <KeyRoundIcon className={ICON_CLASS} /> },
   ];
 
-  // Any other key is the id of a workspace to open.
+  // Any other key is a workspace id.
   const onClick: MenuProps["onClick"] = ({ key }) => {
     if (key === ACTION.create) setIsCreating(true);
     else if (key === ACTION.members) router.push(PAGE_ROUTES.members(workspaceId));

@@ -9,8 +9,6 @@ type AccountMenuProps = {
   email: string;
 };
 
-// Signed-in email and the sign-out button, at the bottom of the sidebar. SessionGate renders it only once the
-// user is known, and passes the email.
 export const AccountMenu = ({ email }: AccountMenuProps) => {
   const toast = useToast();
   const logout = useLogout();

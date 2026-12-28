@@ -19,7 +19,6 @@ const CARD_CLASS =
   "flex min-w-0 flex-col gap-1 rounded-md border border-border-muted bg-surface px-4 py-3 " +
   "hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
-// The arrow sits before the label for "Previous" and after it for "Next".
 const SIDES = {
   prev: { label: "Previous", Arrow: ArrowLeftIcon, cardClass: "items-start text-left", labelClass: "" },
   next: { label: "Next", Arrow: ArrowRightIcon, cardClass: "items-end text-right", labelClass: "flex-row-reverse" },
@@ -33,7 +32,7 @@ type DocNeighborLinkProps = {
 const DocNeighborLink = ({ doc, direction }: DocNeighborLinkProps) => {
   const workspaceId = useWorkspaceId();
 
-  // Keeps the other card in its column when there is no previous or next doc.
+  // Keeps the other card in its column.
   if (!doc) return <div />;
 
   const { label, Arrow, cardClass, labelClass } = SIDES[direction];
@@ -49,9 +48,8 @@ const DocNeighborLink = ({ doc, direction }: DocNeighborLinkProps) => {
   );
 };
 
-// The screen is as tall as the window: title on top, editor and preview below, each scrolling on its own.
 const DocContent = ({ doc }: { doc: DocDetail }) => {
-  // The text being edited, for the preview; useAutosave keeps its own copy to save.
+  // For the preview; useAutosave keeps its own copy.
   const [content, setContent] = useState(doc.content);
   const editorRef = useRef<MarkdownEditorHandle>(null);
   const autosave = useAutosave({ doc });
@@ -60,7 +58,7 @@ const DocContent = ({ doc }: { doc: DocDetail }) => {
     setContent(text);
     autosave.change(text);
   };
-  // The button that opens a collapsed sidebar floats over the top left corner; the header makes room for it.
+  // The button that opens the sidebar floats over this corner.
   const isSidebarCollapsed = useSidebarStore((state) => state.width === 0);
 
   const neighbors = (
@@ -112,7 +110,7 @@ export const DocView = ({ params }: DocViewProps) => {
 
   if ((isPending && !error) || isWrongWorkspace) return <Skeleton active className="mx-auto max-w-3xl px-8 py-10" />;
 
-  // With data, a refetch that fails with 404 must not replace the editor: its unsaved text would be lost.
+  // A failed refetch must not replace the editor: its unsaved text would be lost.
   if (!data && error instanceof ApiError && error.status === 404) {
     return <Result status="404" title="Doc not found" subTitle="This doc does not exist or was deleted." />;
   }

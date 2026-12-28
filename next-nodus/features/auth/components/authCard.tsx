@@ -8,7 +8,6 @@ type AuthCardProps = {
   children: ReactNode;
 };
 
-// The centered card of the pages shown outside the app: sign in, register, emailed links, the verify screen.
 export const AuthCard = ({ title, children }: AuthCardProps) => (
   <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
     <div className={CARD_CLASS}>

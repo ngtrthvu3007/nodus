@@ -8,7 +8,6 @@ const MS_PER_SECOND = 1000;
 const ICON = "size-3.5";
 const ALERT_ICON = { Icon: TriangleAlertIcon, className: ICON };
 
-// The spinner and the dot move, unless the user asks for less motion.
 const STATUS_ICON = {
   saved: { Icon: CheckIcon, className: ICON },
   saving: { Icon: LoaderCircleIcon, className: `${ICON} animate-spin motion-reduce:animate-none` },
@@ -21,7 +20,6 @@ const STATUS_ICON = {
 const getTick = () => Math.floor(Date.now() / TICK_MS);
 const getServerTick = () => 0;
 
-// Whole seconds until `deadline`. It re-renders every tick while a deadline is set, and does not run otherwise.
 const useSecondsLeft = (deadline: number | null) => {
   const subscribe = useCallback(
     (onTick: () => void) => {
@@ -52,8 +50,7 @@ export const SaveIndicator = ({ status, nextSaveAt }: SaveIndicatorProps) => {
       title={SAVE_STATUS_LABEL[status]}
       className={`flex shrink-0 items-center gap-1.5 text-ui-sm transition-colors duration-300 ${SAVE_STATUS_CLASS[status]}`}>
       <Icon aria-hidden className={className} />
-      {/* Container query on the editor panel: a narrow panel keeps only the icon and tooltip. */}
-      {/* translate-y-px: matches the 12px text's baseline to the 14px text beside it. */}
+      {/* translate-y-px: lines the 12px text up with the 14px text beside it. */}
       <span aria-live="polite" className="translate-y-px @max-xs:sr-only">
         {SAVE_STATUS_LABEL[status]}
       </span>

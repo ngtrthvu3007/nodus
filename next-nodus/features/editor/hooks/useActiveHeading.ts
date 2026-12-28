@@ -2,11 +2,10 @@ import { useEffect, useState, type RefObject } from "react";
 import { HEADING_ID_PREFIX, type OutlineItem } from "../lib/headings";
 import { getScroller } from "../lib/markdownDom";
 
-// The reading line: a heading that has scrolled above this share of the height of its scrolling area has been passed.
+// Share of the scroll area's height.
 const READING_LINE = 0.25;
 
-// The slug of the heading of the section being read: the last one above the reading line. The observer only wakes
-// the check when a heading crosses the line, so scrolling itself costs nothing.
+// The observer fires only when a heading crosses the line, so scrolling itself costs nothing.
 export const useActiveHeading = (containerRef: RefObject<HTMLElement | null>, outline: OutlineItem[]) => {
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
 

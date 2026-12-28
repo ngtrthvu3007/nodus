@@ -6,7 +6,6 @@ import { DEFAULT_THEME_MODE, THEME_COOKIE, THEME_COOKIE_MAX_AGE, isThemeMode, ty
 
 type ThemeContextValue = {
   mode: ThemeMode;
-  // `origin` (e.g. the toggle button) is where the new theme starts spreading from.
   setMode: (mode: ThemeMode, origin?: Element) => void;
 };
 
@@ -17,14 +16,12 @@ type ThemeProviderProps = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-// While present on <html>, CSS transitions are off (app/globals.css) so every element switches at once.
+// Turns CSS transitions off so every element switches at once.
 const SWITCHING_CLASS = "theme-switching";
 
 const REVEAL_DURATION_MS = 450;
 
-// `data-theme` on <html> is an external store: the head script sets it before hydration (cookie or OS
-// preference) and setMode updates it. React reads it with useSyncExternalStore; on the server the cookie value
-// is the snapshot, and React re-renders after hydration if the head script picked something else.
+// The head script sets `data-theme` before hydration, so React reads it as an external store.
 const listeners = new Set<() => void>();
 
 const subscribe = (onChange: () => void) => {
@@ -47,7 +44,6 @@ const storeThemeMode = (mode: ThemeMode) => {
 
 const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Circular reveal like ant.design: the new theme grows from `origin` until it covers the viewport.
 const revealFrom = (origin: Element | undefined) => {
   const rect = origin?.getBoundingClientRect();
   const x = rect ? rect.left + rect.width / 2 : innerWidth / 2;
@@ -65,7 +61,7 @@ export const ThemeProvider = ({ initialMode, children }: ThemeProviderProps) => 
 
   const setMode = useCallback((next: ThemeMode, origin?: Element) => {
     const root = document.documentElement;
-    // flushSync: antd styles (React commit) and Tailwind variables (data-theme) change in the same update.
+    // flushSync: antd and Tailwind colors must change in the same update.
     const apply = () => flushSync(() => storeThemeMode(next));
     const finish = () => requestAnimationFrame(() => root.classList.remove(SWITCHING_CLASS));
 

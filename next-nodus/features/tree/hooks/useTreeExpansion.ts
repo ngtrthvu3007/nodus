@@ -6,7 +6,6 @@ import type { TreeModel } from "./useTreeModel";
 type UseTreeExpansionInput = {
   model: TreeModel;
   selectedId: string | null;
-  // A branch that must be open right now, e.g. the parent of the node being created.
   forcedOpenId: string | null;
 };
 
@@ -16,7 +15,7 @@ export const useTreeExpansion = ({ model, selectedId, forcedOpenId }: UseTreeExp
 
   const getPathIds = (id: string) => model.getPath(id).map((node) => node.id);
 
-  // A page opened from a link, breadcrumb or Next button opens the branches above it, once per page.
+  // Once per page, so the user can close the branch again.
   const isNewPage = selectedId !== null && selectedId !== revealedId;
 
   if (isNewPage && model.nodesById.has(selectedId)) {

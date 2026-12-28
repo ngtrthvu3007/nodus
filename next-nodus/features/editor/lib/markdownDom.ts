@@ -16,8 +16,7 @@ export const getScroller = (element: Element) => {
 
 const easeInOut = (progress: number) => (progress < 0.5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2);
 
-// The browser's own smooth scroll is short and cannot be slowed down, so the scroll is eased here. A new scroll takes
-// over from the one still running.
+// The browser's own smooth scroll is short and cannot be slowed down.
 const scrollSmoothly = (target: Element) => {
   const scroller = getScroller(target);
   const from = scroller.scrollTop;
@@ -43,18 +42,16 @@ export const scrollToHeading = (container: ParentNode, slug: string, isSmooth = 
   else target.scrollIntoView();
 };
 
-// A URL with #slug opens at that heading. A malformed hash is ignored.
 export const scrollToHash = (container: ParentNode) => {
   try {
     const slug = decodeURIComponent(window.location.hash.slice(1));
     if (slug) scrollToHeading(container, slug);
   } catch {
-    // decodeURIComponent throws on a broken escape such as %E0%A4%A.
+    // A broken escape such as %E0%A4%A throws.
   }
 };
 
-// The href of a wiki-link that was clicked, or null for any other click. A modifier key or a middle click is left to
-// the browser (open in a new tab); a plain click on this HTML would reload the whole page and lose the unsaved text.
+// A plain click would reload the page and lose the unsaved text; modifier clicks are left to the browser.
 export const getWikiLinkHref = (event: MouseEvent<HTMLElement>) => {
   const isPlainClick = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
   const target = event.target instanceof Element ? event.target : null;
@@ -63,7 +60,7 @@ export const getWikiLinkHref = (event: MouseEvent<HTMLElement>) => {
   return isPlainClick && anchor ? anchor.getAttribute("href") : null;
 };
 
-// One click handler on the container serves every Copy button, since the HTML is not React.
+// One handler on the container, since the HTML is not React.
 export const copyCodeFromClick = async (event: MouseEvent<HTMLElement>) => {
   const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-copy]") : null;
   const code = button?.closest("figure")?.querySelector("pre");
@@ -81,13 +78,12 @@ export const copyCodeFromClick = async (event: MouseEvent<HTMLElement>) => {
   }, 1500);
 };
 
-// The svg of the diagram whose Zoom button was clicked, as markup for the zoom modal.
 export const getZoomedDiagram = (event: MouseEvent<HTMLElement>) => {
   const button = event.target instanceof Element ? event.target.closest("[data-zoom]") : null;
   const source = button?.closest(".nodus-diagram")?.querySelector("svg");
   if (!source) return null;
 
-  // Mermaid caps the svg at its natural width (an inline max-width), which would keep the zoomed view small.
+  // Mermaid's inline max-width would keep the zoomed view small.
   const svg = source.cloneNode(true) as SVGElement;
   svg.style.removeProperty("max-width");
 
@@ -100,13 +96,13 @@ type DrawMermaidInput = {
   isStale: () => boolean;
 };
 
-// Redrawing is slow and every edit rebuilds the HTML, so a drawn diagram is kept by theme and source.
+// Redrawing is slow and every edit rebuilds the HTML.
 const svgCache = new Map<string, string>();
 let drawCount = 0;
 
 const getCacheKey = (mode: ThemeMode, source: string) => `${mode}:${source}`;
 
-// The source is kept in data-source so a theme change can redraw. Returns the blocks that still need drawing.
+// data-source lets a theme change redraw.
 const restoreCached = (blocks: HTMLElement[], mode: ThemeMode) =>
   blocks.filter((block) => {
     const source = block.dataset.source ?? block.textContent ?? "";
@@ -118,15 +114,14 @@ const restoreCached = (blocks: HTMLElement[], mode: ThemeMode) =>
     return !cached;
   });
 
-// Draws every mermaid block in the container. Cached diagrams are put back at once, so typing elsewhere does not
-// flash the source text. A block with a syntax error stays as readable source text.
+// Cached diagrams go back at once, so typing does not flash the source text.
 export const drawMermaid = async ({ container, mode, isStale }: DrawMermaidInput) => {
   const blocks = Array.from(container.querySelectorAll<HTMLElement>("pre.nodus-mermaid"));
   const missing = restoreCached(blocks, mode);
   if (!missing.length) return;
 
   const { default: mermaid } = await import("mermaid");
-  // strict: mermaid encodes HTML in labels and disables click handlers.
+  // strict: encodes HTML in labels and disables click handlers.
   mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: mode === THEME_MODE.dark ? "dark" : "default" });
 
   for (const block of missing) {
@@ -141,7 +136,7 @@ export const drawMermaid = async ({ container, mode, isStale }: DrawMermaidInput
       svgCache.set(getCacheKey(mode, source), svg);
       block.innerHTML = svg;
     } catch {
-      // The block keeps its source text.
+      // A syntax error keeps the source text.
     }
   }
 };

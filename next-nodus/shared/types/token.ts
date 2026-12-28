@@ -12,11 +12,9 @@ export interface AccessToken {
 export interface CreateTokenRequest {
   name: string;
   scope: TokenScope;
-  // The account password again: creating a token asks for it.
   password: string;
 }
 
-// The only response that holds the token itself.
 export interface CreatedToken {
   id: string;
   name: string;

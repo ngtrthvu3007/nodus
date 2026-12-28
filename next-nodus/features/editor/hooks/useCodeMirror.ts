@@ -16,8 +16,7 @@ const CODE_LANGUAGES = [...languages, mermaidDescription];
 const getCodeLanguage = (info: string) =>
   LanguageDescription.matchLanguageName(CODE_LANGUAGES, info === "svg" ? "xml" : info, true);
 
-// The text column is centered and narrower than the editor, so a click beside it lands on the scroller, not on the text.
-// Put the caret at the nearest spot of the text, as a click on the text itself would.
+// A click beside the narrow text column lands on the scroller, so the caret is placed by hand.
 const focusFromMargin = (view: EditorView, event: MouseEvent) => {
   const { scrollDOM } = view;
   const isOnScrollbar = event.clientX > scrollDOM.getBoundingClientRect().left + scrollDOM.clientWidth;
@@ -28,8 +27,7 @@ const focusFromMargin = (view: EditorView, event: MouseEvent) => {
   view.focus();
 };
 
-// Replaces the text with its formatted version in one step (one undo) and keeps the caret in the same place of the text.
-// The focus goes back to the editor, so a click on the Format button does not leave the keyboard on the button.
+// One undo step. The focus goes back to the editor, not the Format button.
 const formatView = (view: EditorView) => {
   view.focus();
 
@@ -52,18 +50,15 @@ type UseCodeMirrorInput = {
   wikiFetchers: WikiFetchers;
 };
 
-// `value` is the starting text and `onChange` receives every edit, including the ones made by `replaceText`.
-// minimalSetup has no folding or autocomplete, which this editor does not want by default; the line numbers are
-// added here, and the only suggestions are the wiki-links ([[ and [[Doc#).
+// minimalSetup: no folding, and no autocomplete other than the wiki-links.
 export const useCodeMirror = ({ hostRef, value, onChange, wikiFetchers }: UseCodeMirrorInput) => {
   const valueRef = useRef(value);
   const onChangeRef = useRef(onChange);
   const wikiFetchersRef = useRef(wikiFetchers);
   const viewRef = useRef<EditorView | null>(null);
 
-  // The editor is built once; this keeps its listeners calling the latest handlers. The latest value is kept too:
-  // Next hides a page you left (effects clean up, the view is destroyed) and shows it again with its state, so the
-  // rebuilt editor must start from the current text, not the first one.
+  // The editor is built once, so its listeners read the latest handlers from here.
+  // Next hides a page you left and rebuilds the editor on return: it must start from the current text.
   useEffect(() => {
     valueRef.current = value;
     onChangeRef.current = onChange;
@@ -120,7 +115,7 @@ export const useCodeMirror = ({ hostRef, value, onChange, wikiFetchers }: UseCod
     if (viewRef.current) formatView(viewRef.current);
   }, []);
 
-  // One undo step, so undo brings back the text that was replaced.
+  // One undo step, so undo brings back the replaced text.
   const replaceText = useCallback((text: string) => {
     const view = viewRef.current;
     if (!view) return;

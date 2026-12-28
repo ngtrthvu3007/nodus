@@ -12,7 +12,7 @@ const nodeNameSchema = z
 
 type UseNodeNameInputInput = {
   initialName: string;
-  // Resolves to false when the API refused the name, so the input stays open to fix it.
+  // false: the API refused the name, so the input stays open.
   onSubmit: (name: string) => Promise<boolean>;
   onCancel: () => void;
 };
@@ -23,7 +23,7 @@ export const useNodeNameInput = ({ initialName, onSubmit, onCancel }: UseNodeNam
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // A menu that just closed hands focus back to its button, so focus is taken after that.
+  // A menu that just closed hands focus back to its button first.
   useEffect(() => {
     const timer = setTimeout(() => inputRef.current?.focus({ cursor: "all" }), 50);
     return () => clearTimeout(timer);
@@ -50,7 +50,7 @@ export const useNodeNameInput = ({ initialName, onSubmit, onCancel }: UseNodeNam
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    // The tree below listens to keys too (arrows move the cursor), so they stop here.
+    // The tree below listens to keys too.
     event.stopPropagation();
     if (event.key === "Enter") submit();
     if (event.key === "Escape") onCancel();

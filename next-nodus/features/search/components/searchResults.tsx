@@ -11,11 +11,10 @@ import { useSearch } from "../hooks";
 
 const { Text, Paragraph } = Typography;
 
-// antd's `mark` is yellow and Typography has no slot to restyle it, so the parent recolors it with the shared tokens.
-// `primary-soft` is nearly white on the light theme, so the match is the brand color at 20% and bold.
+// Typography has no slot for `mark`. `primary-soft` is nearly white on the light theme, hence bg-primary/20.
 const MARK_CLASS = "[&_mark]:rounded-sm [&_mark]:bg-primary/20 [&_mark]:px-1 [&_mark]:font-semibold [&_mark]:text-fg";
 
-// To the right, over the page: a tooltip above the row would cover the search box and the row before it.
+// Above the row it would cover the search box.
 const getTooltip = (title: string): TooltipProps => ({ title, placement: "right" });
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -34,7 +33,7 @@ const Highlight = ({ text, keyword }: { text: string; keyword: string }) =>
 
 type ResultItemProps = { doc: DocSearchResult; keyword: string; isActive: boolean; href: string };
 
-// The doc on screen gets the same quiet mark as its row in the tree; the transparent border keeps rows from shifting.
+// The transparent border keeps rows from shifting.
 const ResultItem = ({ doc, keyword, isActive, href }: ResultItemProps) => (
   <li>
     <Link
@@ -42,7 +41,6 @@ const ResultItem = ({ doc, keyword, isActive, href }: ResultItemProps) => (
       aria-current={isActive ? "page" : undefined}
       className="block rounded-md border-l-2 border-transparent px-2 py-2 hover:bg-primary/10 focus-visible:bg-primary/10 aria-[current=page]:border-primary aria-[current=page]:bg-primary/15">
       <Flex vertical>
-        {/* The tooltip appears only when the text is cut, and shows it whole. */}
         <Text strong ellipsis={{ tooltip: getTooltip(doc.title) }} className={`text-link ${MARK_CLASS}`}>
           <Highlight text={doc.title} keyword={keyword} />
         </Text>
@@ -63,8 +61,8 @@ type SearchResultsProps = { input: string; onClear: () => void };
 
 export const SearchResults = ({ input, onClear }: SearchResultsProps) => {
   const workspaceId = useWorkspaceId();
-  const { id: activeId } = useParams<{ id?: string }>(); // Doc and folder pages both name their segment `id`.
-  // The API stores precomposed Vietnamese letters; text typed or pasted in decomposed form would match nothing.
+  const { id: activeId } = useParams<{ id?: string }>();
+  // The API stores composed letters; decomposed Vietnamese would match nothing.
   const keyword = input.trim().normalize("NFC");
   const { data, isPending, isError, refetch, isPlaceholderData, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useSearch(keyword);

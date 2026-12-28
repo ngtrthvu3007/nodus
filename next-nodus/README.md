@@ -31,5 +31,5 @@ The Go API must allow this origin: `ALLOWED_ORIGIN=http://localhost:4000` in `go
 - `app/` routing only (pages, layout, providers, `globals.css`); screens live in `features/<name>/`.
 - `features/<name>/`: the main view at the root (`docView.tsx`), extra component files in `components/`, hooks in `hooks/`; each folder exports through an `index.ts` barrel. A component file is 150 to 200 lines (max 250), so small sub-components stay in the file of the component that owns them.
 - `api/`: one function per Go API route, built on `httpClient`; `shared/constants/routes.ts` declares every endpoint and page route.
-- `shared/`: `components`, `constants` (`NODE_KIND`, routes, workspace), `hooks` (`useToast`), `libs` (`httpClient`), `stores` (zustand), `theme`, `types` (hand-written, match the API's Swagger UI).
+- `shared/`: `components`, `constants` (`NODE_KIND`, routes, workspace), `hooks` (`useToast`), `libs` (`httpClient`), `utils` (small helpers that belong to no feature: `readStorage`, `saveFile`), `stores` (zustand), `theme`, `types` (hand-written, match the API's Swagger UI).
 - File names are camelCase (`docView.tsx`, `useTreeModel.ts`). Errors from the API show as toasts at the bottom right through `useToast`.

@@ -42,8 +42,7 @@ const buildTreeData = (nodes: TreeNode[], disabledId: string | null): NodeData[]
         children,
         isLeaf: node.kind === NODE_KIND.doc && !children.length,
         disabled: node.id === disabledId,
-        // Only docs can be picked for an export (a folder is exported from its own menu). Its checkbox stays, hidden
-        // in globals.css, so every title keeps the same left edge.
+        // A folder is exported from its own menu; its hidden checkbox keeps the titles aligned.
         disableCheckbox: node.kind === NODE_KIND.folder,
       };
     });
@@ -89,7 +88,6 @@ const getSubtreeIds = (nodes: TreeNode[], id: string): string[] => {
   return collect(id);
 };
 
-// From the root down to the node itself; empty when the node is not in the tree.
 const getPath = (nodesById: Map<string, TreeNode>, id: string): TreeNode[] => {
   const walk = (node: TreeNode | undefined): TreeNode[] =>
     node ? [...walk(node.parentId ? nodesById.get(node.parentId) : undefined), node] : [];
@@ -97,7 +95,6 @@ const getPath = (nodesById: Map<string, TreeNode>, id: string): TreeNode[] => {
   return walk(nodesById.get(id));
 };
 
-// First doc in reading order (depth first, folders skipped), or null when there is no doc.
 const getFirstDocId = (nodes: TreeNode[]): string | null => {
   const groups = groupByParent(nodes);
 
@@ -112,7 +109,6 @@ const getFirstDocId = (nodes: TreeNode[]): string | null => {
   return find(ROOT);
 };
 
-// `disabledId`: the node antd shows disabled, e.g. a doc a dragged folder cannot go into.
 export const useTreeModel = (nodes: TreeNode[] = NO_NODES, disabledId: string | null = null) => {
   const draft = useTreeDraftStore((state) => state.draft);
   const treeData = useMemo(

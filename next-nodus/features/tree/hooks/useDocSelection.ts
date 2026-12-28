@@ -4,8 +4,6 @@ import { NODE_KIND } from "@/shared/constants";
 import { useToast } from "@/shared/hooks";
 import { useExportDocs, useExportNode } from "./useTreeQueries";
 
-// Selection mode of the sidebar: pick docs (in the order they are clicked), then download them as one flat zip, or as
-// the .md file itself when only one is picked.
 export const useDocSelection = () => {
   const toast = useToast();
   const exportDocs = useExportDocs();

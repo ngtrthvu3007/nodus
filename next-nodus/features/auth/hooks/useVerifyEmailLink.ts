@@ -9,9 +9,8 @@ import { useLinkToken } from "./useLinkToken";
 export const VERIFY_STATUS = {
   pending: "pending",
   verified: "verified",
-  // No token, or the API answered invalid_token: unknown, expired or already used.
   invalidLink: "invalidLink",
-  // Any other failure (no connection, server error): the link may still work.
+  // The link may still work.
   failed: "failed",
 } as const;
 
@@ -25,7 +24,6 @@ const getStatus = (token: string, verify: ReturnType<typeof useVerifyEmail>): Ve
   return VERIFY_STATUS.pending;
 };
 
-// Sends the link's token once, as the page opens.
 export const useVerifyEmailLink = () => {
   const token = useLinkToken();
   const verify = useVerifyEmail();
@@ -33,7 +31,7 @@ export const useVerifyEmailLink = () => {
   const hasSent = useRef(false);
 
   useEffect(() => {
-    // Strict Mode runs effects twice in development: a second call would find the link already used.
+    // Strict Mode runs effects twice, and a link works only once.
     if (!token || hasSent.current) return;
     hasSent.current = true;
     mutate({ token });

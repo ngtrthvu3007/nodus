@@ -59,13 +59,13 @@ const OutgoingItem = ({ link }: { link: DocOutgoing }) => {
   );
 };
 
-// One line per target doc, however many ways the text points to it; a broken link has no doc, so it keeps its own line.
+// A broken link has no doc id.
 const getOutgoingKey = (link: DocOutgoing) => link.doc?.id ?? `broken:${link.ref}`;
 const groupOutgoing = (outgoing: DocOutgoing[]) => [
   ...new Map(outgoing.map((link) => [getOutgoingKey(link), link])).values(),
 ];
 
-// Shows the links as last saved: the API builds them when a doc is saved.
+// The API builds links on save, so unsaved ones are missing.
 export const LinksPanel = ({ docId }: { docId: string }) => {
   const { data, isPending, refetch } = useDocLinks(docId);
 

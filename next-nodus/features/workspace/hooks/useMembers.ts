@@ -11,7 +11,7 @@ export const useMembers = (workspaceId: string) =>
     queryFn: ({ signal }) => getMembers(workspaceId, signal),
   });
 
-// Changing a role can change the signed-in user's own role, which GET /me holds.
+// The signed-in user's own role may change, and GET /me holds it.
 const useRefreshMembers = (workspaceId: string) => {
   const queryClient = useQueryClient();
 
@@ -41,14 +41,12 @@ export const useChangeMemberRole = (workspaceId: string) => {
   });
 };
 
-// Also how a member leaves: removing their own user id. Leaving refreshes nothing: the caller goes to "/", which
-// fetches GET /me again and waits for it; refreshing here would show "not found" on the page being left.
-// Removing someone else does not change the signed-in user's role, so only the member list is refreshed.
+// Leaving refreshes nothing: it would show "not found" on the page being left. "/" fetches GET /me again.
 export const useRemoveMember = (workspaceId: string) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    // isSelf is not sent: the caller already knows whether the row is the signed-in user.
+    // isSelf is not sent to the API.
     mutationFn: ({ userId }: { userId: string; isSelf: boolean }) => removeMember(workspaceId, userId),
     onSuccess: (_result, { isSelf }) => {
       if (isSelf) return;

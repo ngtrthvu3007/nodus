@@ -15,17 +15,16 @@ const assignRef = (ref: Ref<HTMLElement> | undefined, element: HTMLElement | nul
   else if (ref) ref.current = element;
 };
 
-// The other tabs stay where they are while one is dragged: the drop line shows where it would land.
+// The drop line shows the target, so the other tabs stay still.
 const keepInPlace: SortingStrategy = () => null;
 
 const SortableTabNode = ({ id, node }: { id: string; node: ReactElement<TabNodeProps> }) => {
   const { listeners, setNodeRef, transform, transition, isDragging, isOver, index, activeIndex } = useSortable({ id });
-  // Dragging right lands after the tab under the pointer, dragging left lands before it.
   const dropSide = activeIndex < index ? "after" : "before";
   const dropClass = isOver && !isDragging ? `nodus-tab-drop-${dropSide}` : "";
 
   const setRef = (element: HTMLElement | null) => {
-    // antd measures its tabs through this ref, so it is kept next to dnd-kit's.
+    // antd measures its tabs through this ref.
     assignRef(node.props.ref, element);
     setNodeRef(element);
   };
@@ -36,24 +35,23 @@ const SortableTabNode = ({ id, node }: { id: string; node: ReactElement<TabNodeP
     style: {
       ...node.props.style,
       transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined,
-      // antd gives a tab a 0.3s transition on everything, which makes the dragged tab trail the pointer.
+      // antd's 0.3s transition makes the dragged tab trail the pointer.
       transition: isDragging ? "none" : transition,
     },
     ...listeners,
   });
 };
 
-// Mouse drag only: antd's tabs handle Space, Enter and Delete themselves, so dnd-kit's keyboard sensor never gets a
-// turn. The keyboard way to reorder is a shortcut (useTabShortcuts).
+// No keyboard sensor: antd's tabs take those keys. useTabShortcuts reorders by keyboard.
 export const useSortableTabBar = ({ tabIds, onMove }: UseSortableTabBarInput) => {
-  // A drag starts after 8px, so a plain click still selects the tab.
+  // 8px, so a plain click still selects the tab.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
   };
 
-  // antd types the tab node as ReactElement<unknown>; it is a div, so it takes the props of TabNodeProps.
+  // antd types the node as ReactElement<unknown>; it is a div.
   const renderTabBar: NonNullable<TabsProps["renderTabBar"]> = (barProps, DefaultTabBar) => (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={tabIds} strategy={keepInPlace}>

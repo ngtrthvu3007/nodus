@@ -75,7 +75,7 @@ export const useTreeActions = ({ model, onExpand }: UseTreeActionsInput) => {
       okText: "Delete",
       okButtonProps: { danger: true },
       cancelText: "Cancel",
-      // The open tabs move the page when the one on screen is deleted (to the tab next to it, or home).
+      // useTabs moves the page when the one on screen is deleted.
       onOk: async () => {
         try {
           await deleteNode.mutateAsync({ kind: node.kind, id: node.id });

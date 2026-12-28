@@ -14,13 +14,12 @@ import type {
 } from "@/shared/types";
 import { API_ROUTES } from "@/shared/constants";
 
-// signal: lets the client cancel the request; not an API parameter.
 export const getDoc = (id: string, signal?: AbortSignal) => httpClient.get<DocDetail>(API_ROUTES.doc(id), { signal });
 
 export const createDoc = (workspaceId: string, request: CreateDocRequest) =>
   httpClient.post<Doc>(API_ROUTES.docs(workspaceId), request);
 
-// keepalive: lets the save finish after the page is closed.
+// keepalive: the save must survive closing the page.
 export const updateDoc = (id: string, request: UpdateDocRequest, keepalive?: boolean) =>
   httpClient.put<DocDetail>(API_ROUTES.doc(id), request, { keepalive });
 

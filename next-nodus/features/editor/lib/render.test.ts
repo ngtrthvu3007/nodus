@@ -32,7 +32,7 @@ describe("XSS payloads", () => {
     ["svg style", "<svg><style>*{display:none}</style></svg>", ["<style", "display:none"]],
     ["math mutation", "<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>", ["onerror", "<style", "alert(1)"]],
     ["noscript breakout", `<noscript><p title="</noscript><img src=x onerror=alert(1)>">`, ["onerror"]],
-    // The broken tag is escaped to plain text, so "onerror" stays as inert text; what matters is that no <img> exists.
+    // Escaped to plain text: what matters is that no <img> exists.
     ["unclosed handler", "<img src=x onerror=alert(1)//", ["<img"]],
     ["data attributes that trigger our handlers", `<div data-copy data-zoom>x</div>`, ["data-copy", "data-zoom"]],
   ])("%s", async (_name, source, forbidden) => {

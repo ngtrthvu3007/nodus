@@ -1,8 +1,7 @@
 import { create } from "zustand";
 
 type DocViewState = {
-  // On a phone the doc page shows the editor or the preview, not both. This outlives a single doc, so following a
-  // link inside the preview keeps showing the preview of the next doc.
+  // Shared, so following a link in the preview keeps the next doc in preview.
   isPreviewShown: boolean;
   setPreviewShown: (isShown: boolean) => void;
 };

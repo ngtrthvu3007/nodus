@@ -5,20 +5,18 @@ import { useRef, type KeyboardEvent } from "react";
 
 const getLinks = (root: HTMLElement | null) => (root ? [...root.querySelectorAll("a")] : []);
 
-// Keyboard path through the search: Esc clears, ArrowDown enters the results, and the box's `onSearch`
-// (Enter or the search icon) opens the first one.
 export const useSearchKeyboard = (clear: () => void) => {
   const inputRef = useRef<InputRef>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  // The button that calls this unmounts with the results, so focus goes back to the box.
+  // The button unmounts with the results, so focus would be lost.
   const clearAndFocus = () => {
     clear();
     inputRef.current?.focus();
   };
 
   const getFirst = () => getLinks(resultsRef.current)[0];
-  // While the list is dimmed for the previous text, its first doc may no longer match, so Enter waits.
+  // A dimmed list is for the previous text, so its first doc may not match.
   const onSearch = () => {
     if (resultsRef.current?.querySelector("[aria-busy=true]")) return;
     getFirst()?.click();
@@ -35,7 +33,6 @@ export const useSearchKeyboard = (clear: () => void) => {
     }
   };
 
-  // Arrow keys move between results; ArrowUp on the first one goes back to the box.
   const onResultsKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
 

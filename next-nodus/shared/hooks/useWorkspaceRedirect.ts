@@ -4,8 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useWorkspaceId } from "./useWorkspaceId";
 
-// A doc or folder opened under another workspace's URL (an old or copied link) moves to its own workspace's URL.
-// The API answered, so the user is a member of that workspace. Returns true until the URL is right.
+// An old or copied link can carry another workspace's id.
 export const useWorkspaceRedirect = (nodeWorkspaceId: string | undefined, buildHref: (workspaceId: string) => string) => {
   const router = useRouter();
   const workspaceId = useWorkspaceId();

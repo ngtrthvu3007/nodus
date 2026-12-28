@@ -5,7 +5,6 @@ const KEYWORD =
 const ARROW = /^(?:<?(?:-\.+-|[-=]{2,})[>xo]?>?|--?>>?)/;
 const NODE_TEXT = /^(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})/;
 
-// Only what makes a diagram easy to scan: keywords, arrows, node text, labels and comments.
 const mermaid = StreamLanguage.define({
   token: (stream) => {
     if (stream.eatSpace()) return null;
@@ -19,7 +18,7 @@ const mermaid = StreamLanguage.define({
   },
 });
 
-// language-data has no mermaid, so the editor gets this one for ```mermaid.
+// language-data has no mermaid.
 export const mermaidDescription = LanguageDescription.of({
   name: "Mermaid",
   alias: ["mermaid"],

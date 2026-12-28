@@ -42,18 +42,17 @@ export const API_ROUTES = {
 
 const workspacePage = (workspaceId: string) => `/w/${workspaceId}`;
 
-// Every page of a workspace carries its id in the URL, so a link always opens the right workspace.
+// The workspace id is in the URL so a shared link opens the right workspace.
 const NODE_PAGES = {
   folder: (workspaceId: string, id: string) => `${workspacePage(workspaceId)}/folders/${id}`,
   doc: (workspaceId: string, id: string) => `${workspacePage(workspaceId)}/docs/${id}`,
 } satisfies Record<NodeKind, (workspaceId: string, id: string) => string>;
 
 export const PAGE_ROUTES = {
-  // Sends the user on to a workspace of theirs (the last one opened, else the first).
   home: "/",
   login: "/login",
   register: "/register",
-  // The verify and reset pages are opened from emailed links, which the API builds with these same paths.
+  // The API builds its emailed links with these paths.
   verifyEmail: "/verify-email",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",

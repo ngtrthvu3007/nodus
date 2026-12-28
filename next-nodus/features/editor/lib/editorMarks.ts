@@ -4,8 +4,7 @@ import { EditorView } from "codemirror";
 
 type Ranges = ReturnType<Decoration["range"]>[];
 
-// Decorates every syntax node with one of these names. A highlight style cannot do it for code: when a code
-// language is loaded, its parser replaces the markdown code text, and it styles each token on its own.
+// A highlight style cannot do this: a loaded code language replaces the markdown code text.
 // ponytail: recomputed on every document change; fine until documents get very long.
 const decorateNodes = (names: string[], build: (state: EditorView["state"], from: number, to: number) => Ranges) =>
   EditorView.decorations.compute(["doc"], (state) => {
@@ -23,11 +22,9 @@ const decorateNodes = (names: string[], build: (state: EditorView["state"], from
     return Decoration.set(ranges);
   });
 
-// The first and last line carry extra classes for the block's top and bottom padding (see editorTheme).
 const getLineClass = (isFirst: boolean, isLast: boolean) =>
   `cm-code-line${isFirst ? " cm-code-first" : ""}${isLast ? " cm-code-last" : ""}`;
 
-// Lines of a fenced or indented code block (monospace, own background; see editorTheme).
 export const codeBlockLines = decorateNodes(["FencedCode", "CodeBlock"], (state, from, to) => {
   const first = state.doc.lineAt(from).number;
   const last = state.doc.lineAt(to).number;
@@ -42,5 +39,5 @@ export const codeBlockLines = decorateNodes(["FencedCode", "CodeBlock"], (state,
 
 const INLINE_CODE = Decoration.mark({ class: "cm-inline-code" });
 
-// One span around the whole `code`, backticks included, so the padding sits at its two ends.
+// Backticks included, so the padding sits at both ends.
 export const inlineCodeMarks = decorateNodes(["InlineCode"], (_state, from, to) => [INLINE_CODE.range(from, to)]);

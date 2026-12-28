@@ -3,8 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState, type MouseEvent } from "react";
 import { copyCodeFromClick, getWikiLinkHref, getZoomedDiagram } from "../lib/markdownDom";
 
-// One click handler for the HTML body (Copy and Zoom buttons, wiki-links) and the modal that shows a zoomed diagram.
-// A wiki-link opens through the router, so the page keeps its state (the text not saved yet).
+// Wiki-links open through the router so unsaved text is not lost.
 export const useMarkdownClicks = () => {
   const router = useRouter();
   const [zoomed, setZoomed] = useState<string | null>(null);

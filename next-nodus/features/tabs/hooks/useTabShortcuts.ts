@@ -8,8 +8,7 @@ type TabShortcutsInput = {
   move: (id: string, overId: string) => void;
 };
 
-// Alt+W closes the active tab; Ctrl+Alt+Right and Ctrl+Alt+Left go to the next and previous one (wrapping around);
-// Ctrl+Alt+Shift+Right and Left move it. Ctrl+W and Ctrl+Tab are left alone: the browser keeps them.
+// Ctrl+W and Ctrl+Tab are left alone: the browser keeps them.
 export const useTabShortcuts = ({ tabIds, activeId, select, close, move }: TabShortcutsInput) => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

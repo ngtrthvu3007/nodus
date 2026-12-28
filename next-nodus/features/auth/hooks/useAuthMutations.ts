@@ -8,15 +8,12 @@ import type { User } from "@/shared/types";
 import { AUTH_MODE, type AuthMode } from "../lib/authMode";
 import { CURRENT_USER_KEY } from "../lib/currentUser";
 
-// Login and register take the same body and answer the same user; only the route differs.
 const SIGN_IN_REQUESTS = {
   [AUTH_MODE.login]: login,
   [AUTH_MODE.register]: register,
 };
 
-// Drops everything cached for the previous user before showing the new one's workspace. Login and register answer
-// only id and email: "/" fetches GET /me again on mount and waits for the workspaces, so nothing is invalidated here
-// (an invalidation would let "/" show "no workspace" until it returns).
+// "/" fetches GET /me itself; invalidating here would show "no workspace" until it returns.
 const useOpenWorkspace = () => {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -28,7 +25,6 @@ const useOpenWorkspace = () => {
   };
 };
 
-// Signs in with an existing account (login) or a new one (register), then opens the workspace.
 export const useSignIn = (mode: AuthMode) => {
   const openWorkspace = useOpenWorkspace();
   return useMutation({ mutationFn: SIGN_IN_REQUESTS[mode], onSuccess: openWorkspace });

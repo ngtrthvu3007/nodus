@@ -2,7 +2,6 @@ import { createPortal } from "react-dom";
 import { Markdown, type WikiResolver } from "@/features/editor";
 import { THEME_MODE } from "@/shared/theme";
 
-// A doc that opens with its own "# Title".
 const OWN_HEADING = /^\s*# /;
 
 type PrintDocProps = {
@@ -11,9 +10,9 @@ type PrintDocProps = {
   resolveWikiLink: WikiResolver;
 };
 
-// Print-only copy of the doc, hidden on screen. It sits in <body> so the print style can hide the whole app around it.
+// In <body> so the print style can hide the whole app.
 export const PrintDoc = ({ title, source, resolveWikiLink }: PrintDocProps) => {
-  // The title is added only to a doc without its own heading, so it never prints twice.
+  // Otherwise the title would print twice.
   const hasOwnHeading = OWN_HEADING.test(source);
 
   return createPortal(

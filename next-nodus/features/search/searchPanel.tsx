@@ -6,8 +6,7 @@ import { useState, type ReactNode } from "react";
 import { SearchResults } from "./components";
 import { SEARCH_KEY, useSearchKeyboard } from "./hooks";
 
-// The box sits above the sidebar tree and swaps it for the results while it has text.
-// The tree stays mounted (hidden), so its open folders survive a search.
+// The tree stays mounted so its open folders survive a search.
 export const SearchPanel = ({ children }: { children: ReactNode }) => {
   const [input, setInput] = useState("");
   const isSearching = Boolean(input.trim());
@@ -18,7 +17,6 @@ export const SearchPanel = ({ children }: { children: ReactNode }) => {
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Sticky, so the box stays in reach while a long list of results scrolls under it. */}
       <div className="sticky top-0 z-10 bg-surface pb-1">
         <Input.Search
           ref={inputRef}

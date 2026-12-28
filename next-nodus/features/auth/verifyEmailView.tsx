@@ -26,7 +26,7 @@ const ResendButton = ({ email }: { email: string }) => {
   );
 };
 
-// What a link that does not work leads to depends on who is signed in on this browser: a new link needs a session.
+// A new link needs a session.
 const NewLinkAction = () => {
   const router = useRouter();
   const { data: user } = useCurrentUser();
@@ -90,7 +90,7 @@ const VerifyEmailContent = () => {
   );
 };
 
-// useSearchParams (the link's token) renders on the client only: Suspense keeps the rest of the page prerendered.
+// useSearchParams needs Suspense to keep the rest of the page prerendered.
 export const VerifyEmailView = () => (
   <Suspense fallback={<AuthCard title={TITLES[VERIFY_STATUS.pending]}>{null}</AuthCard>}>
     <VerifyEmailContent />

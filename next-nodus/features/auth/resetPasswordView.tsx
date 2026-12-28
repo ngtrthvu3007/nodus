@@ -52,7 +52,7 @@ const ResetPasswordContent = () => {
   );
 };
 
-// useSearchParams (the link's token) renders on the client only: Suspense keeps the rest of the page prerendered.
+// useSearchParams needs Suspense to keep the rest of the page prerendered.
 export const ResetPasswordView = () => (
   <Suspense fallback={<AuthCard title={TITLE}>{null}</AuthCard>}>
     <ResetPasswordContent />

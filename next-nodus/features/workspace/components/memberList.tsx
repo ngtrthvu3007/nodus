@@ -10,14 +10,12 @@ import { useChangeMemberRole, useRemoveMember } from "../hooks";
 type MemberListProps = {
   workspaceId: string;
   members: WorkspaceMember[];
-  // The signed-in user, who can leave; an owner can also change roles and remove others.
   userId: string | undefined;
   isOwner: boolean;
 };
 
 type MemberRowProps = Omit<MemberListProps, "members"> & { member: WorkspaceMember };
 
-// The API refuses to demote or remove the last owner (409 last_owner); its message is shown as is.
 const MemberRow = ({ workspaceId, member, userId, isOwner }: MemberRowProps) => {
   const router = useRouter();
   const toast = useToast();
@@ -35,7 +33,7 @@ const MemberRow = ({ workspaceId, member, userId, isOwner }: MemberRowProps) => 
         onError: toast.error,
         onSuccess: () => {
           if (isSelf) {
-            // Left: the workspace is no longer the user's, so "/" picks one that is.
+            // The workspace is no longer the user's; "/" picks one that is.
             router.replace(PAGE_ROUTES.home);
           } else {
             toast.success(`Removed ${member.email}`);

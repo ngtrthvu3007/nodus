@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAX_WORKSPACE_NAME_LENGTH } from "@/shared/constants";
 
-// Same rule as the API, so most mistakes show before the request.
+// Same rule as the API.
 export const workspaceNameSchema = z
   .string()
   .trim()
