@@ -180,6 +180,15 @@ func (api *testAPI) register() testUser {
 	return user
 }
 
+func (api *testAPI) unverifyEmail(user testUser) {
+	api.t.Helper()
+
+	err := api.db.Table("users").Where("id = ?", user.id).Update("email_verified_at", nil).Error
+	if err != nil {
+		api.t.Fatalf("unverify email: %v", err)
+	}
+}
+
 func (api *testAPI) listWorkspaces(who credential) []testWorkspace {
 	api.t.Helper()
 
@@ -420,6 +429,30 @@ func TestReadToken(t *testing.T) {
 
 	writeToken := api.createToken(alice, "docs:write")
 	api.expect(api.send(http.MethodPost, workspacePath+"/docs", writeToken, newDoc), http.StatusCreated, "")
+}
+
+// GET /workspaces accepts tokens, so the refusal comes from the email check and not from tokenRoutes.
+func TestUnverifiedEmailBlocksToken(t *testing.T) {
+	api := newTestAPI(t)
+	alice := api.register()
+	readToken := api.createToken(alice, "docs:read")
+
+	api.expect(api.send(http.MethodGet, "/workspaces", readToken, nil), http.StatusOK, "")
+	api.unverifyEmail(alice)
+	api.expect(api.send(http.MethodGet, "/workspaces", readToken, nil), http.StatusForbidden, "email_not_verified")
+}
+
+func TestResendVerificationRateLimit(t *testing.T) {
+	api := newTestAPI(t)
+	alice := api.register()
+	api.unverifyEmail(alice)
+
+	for range verificationResendsPerUser {
+		api.expect(api.send(http.MethodPost, "/auth/verify-email/resend", alice.session, nil), http.StatusNoContent, "")
+	}
+
+	api.expect(api.send(http.MethodPost, "/auth/verify-email/resend", alice.session, nil),
+		http.StatusTooManyRequests, "rate_limited")
 }
 
 func TestWorkspaceLifecycle(t *testing.T) {
