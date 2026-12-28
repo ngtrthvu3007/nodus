@@ -82,14 +82,13 @@ export const TreeView = () => {
   const selectNode: TreeProps["onSelect"] = (_keys, { node }) => {
     const item = model.nodesById.get(String(node.key));
 
-    // While picking docs to export, a click picks instead of opening.
     if (selection.isSelecting) {
       if (item?.kind === NODE_KIND.doc) selection.toggle(item.id);
       return;
     }
 
     if (item) router.push(PAGE_ROUTES.node(workspaceId, item.kind, item.id));
-    // Tapping the page that is already open changes no URL, so AppShell would leave the phone menu open.
+    // The URL does not change, so AppShell would leave the phone menu open.
     if (isNarrow) closeSidebar();
   };
 

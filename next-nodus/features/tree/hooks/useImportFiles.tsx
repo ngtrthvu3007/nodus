@@ -8,16 +8,14 @@ import type { ImportDocsResponse } from "@/shared/types";
 import { useImportDocs } from "./useTreeQueries";
 
 type UseImportFilesInput = {
-  // Runs once the docs are created, with the parent they went under; the sidebar opens a closed folder with it.
   onExpand?: (parentId: string) => void;
 };
 
-// The MIME types are for iOS, which greys out a file it does not know by extension alone; the API still takes only .md.
+// The MIME types are for iOS, which greys out a file it does not know by extension alone.
 const IMPORT_ACCEPT = ".md,text/markdown,text/plain";
 
 const countDocs =(count: number) => (count === 1 ? "1 doc" : `${count} docs`);
 
-// The file picker behind an "Import docs" menu item. Render `input` next to that menu, and call `openPicker` from it.
 export const useImportFiles = ({ onExpand }: UseImportFilesInput = {}) => {
   const { modal } = App.useApp();
   const toast = useToast();
@@ -46,7 +44,6 @@ export const useImportFiles = ({ onExpand }: UseImportFilesInput = {}) => {
   };
 
   const openPicker = (parentId: string | null) => {
-    // One import at a time: the New button already shows the spinner.
     if (importDocs.isPending) return;
 
     parentIdRef.current = parentId;
@@ -57,7 +54,7 @@ export const useImportFiles = ({ onExpand }: UseImportFilesInput = {}) => {
     const files = Array.from(event.target.files ?? []);
     const parentId = parentIdRef.current;
 
-    // Cleared so picking the same files again still fires onChange.
+    // So picking the same files again still fires onChange.
     event.target.value = "";
 
     if (files.length === 0) return;

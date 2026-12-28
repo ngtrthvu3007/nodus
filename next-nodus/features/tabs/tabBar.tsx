@@ -6,7 +6,6 @@ import { useSidebarStore } from "@/shared/stores";
 import type { TreeNode } from "@/shared/types";
 import { useSortableTabBar, useTabs } from "./hooks";
 
-// The icon tells a folder from a doc at a glance; a long title is cut, and the full one shows on hover.
 const TabLabel = ({ kind, name }: Pick<TreeNode, "kind" | "name">) => (
   <span className="flex max-w-44 items-center gap-1.5" title={name}>
     <NodeIcon kind={kind} className="size-4" />
@@ -14,14 +13,13 @@ const TabLabel = ({ kind, name }: Pick<TreeNode, "kind" | "name">) => (
   </span>
 );
 
-// Above the page content. While the sidebar is closed its open button floats over the left corner, so the bar makes room.
-// The header has no bottom margin: antd adds one for tab panels, and these tabs have none.
+// The button that opens the sidebar floats over the left corner, so the bar makes room.
 export const TabBar = () => {
   const { tabNodes, activeId, select, close, move } = useTabs();
   const isSidebarCollapsed = useSidebarStore((state) => state.width === 0);
   const renderTabBar = useSortableTabBar({ tabIds: tabNodes.map(({ id }) => id), onMove: move });
 
-  // One open doc needs no bar: it would only repeat the title right below it.
+  // One tab would only repeat the title right below it.
   if (tabNodes.length < 2) return null;
 
   return (

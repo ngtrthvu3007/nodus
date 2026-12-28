@@ -22,7 +22,7 @@ type NodeIconProps = {
   className?: string;
 };
 
-// Closed folders are filled, open ones are outlined, so the open branch stands out; docs stay a quiet gray.
+// The outline makes the open branch stand out.
 export const NodeIcon = ({ kind, expanded = false, className = "size-5" }: NodeIconProps) => {
   if (kind === NODE_KIND.doc) return <FileTextIcon className={`shrink-0 text-fg-subtle ${className}`} />;
 
@@ -145,7 +145,7 @@ export const TreeNodeTitle = ({ node, expanded, actions, onRename }: TreeNodeTit
       <span className="group flex min-w-0 items-center gap-2">
         <NodeIcon kind={node.kind} expanded={expanded} />
 
-        {/* text-fg: antd dims a folder's row while docs are picked (its checkbox is disabled); the name stays readable. */}
+        {/* text-fg: antd dims a folder's row while docs are picked. */}
         <span className="min-w-0 flex-1 truncate text-fg">{node.name}</span>
 
         <Dropdown menu={menu} trigger={["click"]}>

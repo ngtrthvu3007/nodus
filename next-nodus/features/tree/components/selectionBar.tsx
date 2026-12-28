@@ -11,8 +11,7 @@ type SelectionBarProps = {
   onCancel: () => void;
 };
 
-// Replaces the New button while docs are being picked for an export. The sidebar can be as narrow as 200px, so the
-// label stays short and Cancel is an icon.
+// The sidebar can be as narrow as 200px, hence the short label and the icon.
 export const SelectionBar = ({ count, isExporting, onExport, onCancel }: SelectionBarProps) => {
   const isTooMany = count > MAX_EXPORT_DOCS;
   const label = count ? `Export ${count} ${count === 1 ? "doc" : "docs"}` : "Select docs";

@@ -15,7 +15,7 @@ const NEW_ITEMS: { kind: NodeKind; label: string; icon: ReactNode }[] = [
 ];
 
 type NewNodeMenuProps = {
-  // Where the new node goes; null = workspace root.
+  // null: the workspace root.
   parentId: string | null;
   type?: ButtonProps["type"];
   size?: ButtonProps["size"];
@@ -55,8 +55,7 @@ export const NewNodeMenu = ({ parentId, type, size = "small", block }: NewNodeMe
   );
 };
 
-// The ancestors only: the screen's own title already names the current node. Names come from the tree, so a
-// rename shows up at once.
+// Ancestors only: the screen's own title already names the node.
 export const NodeBreadcrumb = ({ id }: { id: string }) => {
   const workspaceId = useWorkspaceId();
   const { data } = useTree();

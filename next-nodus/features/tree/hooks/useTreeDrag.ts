@@ -9,7 +9,6 @@ import { useMoveNode } from "./useTreeQueries";
 type UseTreeDragInput = {
   model: TreeModel;
   onExpand: (id: string) => void;
-  // Reports the doc a dragged folder hovers over (it cannot go inside), or null.
   onBlockDoc: (id: string | null) => void;
 };
 
@@ -32,11 +31,7 @@ export const useTreeDrag = ({ model, onExpand, onBlockDoc }: UseTreeDragInput) =
     const key = String(dropNode.key);
     if (key === DRAFT_ID) return false;
 
-    /* 
-    A doc can hold child docs but not folders: only the "inside" 
-    zone of a doc is refused. Hovering the
-    top or bottom edge still places the folder before or after it.
-    */
+    // A doc can hold docs but not folders; its top and bottom edges still take the folder beside it.
     if (draggedKind.current === NODE_KIND.folder && getNode(key)?.kind === NODE_KIND.doc) {
       if (dropPosition === 0) {
         refusedInsideKey.current = key;
