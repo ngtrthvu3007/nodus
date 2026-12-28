@@ -8,7 +8,7 @@ import { useToast } from "@/shared/hooks";
 import { hasErrorCode } from "@/shared/libs/httpClient";
 import { CURRENT_USER_KEY } from "../lib/currentUser";
 
-// The user (if signed in on this browser) is now verified: GET /me again lets SessionGate open the app.
+// SessionGate opens the app once GET /me says the email is verified.
 export const useVerifyEmail = () => {
   const queryClient = useQueryClient();
 
@@ -18,9 +18,7 @@ export const useVerifyEmail = () => {
   });
 };
 
-// Emails a new verification link to the signed-in user and says so in a toast. Already verified (in another tab):
-// GET /me again, which opens the app or shows "already verified". Too many resends (429) show the API's "try again
-// later" in a toast.
+// Already verified means it was done in another tab: GET /me again opens the app.
 export const useResendVerificationEmail = (email: string) => {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -31,7 +29,7 @@ export const useResendVerificationEmail = (email: string) => {
       onSuccess: () => toast.success(`We sent a new link to ${email}.`),
       onError: (error) => {
         if (hasErrorCode(error, API_ERROR_CODE.alreadyVerified)) {
-          void queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY });
+          queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY });
           return;
         }
 
@@ -44,7 +42,7 @@ export const useResendVerificationEmail = (email: string) => {
 
 export const useRequestPasswordReset = () => useMutation({ mutationFn: requestPasswordReset });
 
-// The API ended every session of the account: nothing cached belongs to a signed-in user anymore.
+// The API ended every session, so nothing cached belongs to a signed-in user.
 export const useResetPassword = () => {
   const queryClient = useQueryClient();
   const router = useRouter();
