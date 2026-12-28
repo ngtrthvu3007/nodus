@@ -10,8 +10,6 @@ import { useLinkToken } from "./useLinkToken";
 
 const RESET_DONE_MESSAGE = "Password changed. You were signed out everywhere and your access tokens were revoked.";
 
-// A link that does not work (invalid_token) replaces the form; a password the API refuses (a common one) shows under
-// the field; anything else shows in a toast. On success useResetPassword sends the user to the login page.
 export const useResetPasswordForm = () => {
   const token = useLinkToken();
   const toast = useToast();

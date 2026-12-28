@@ -38,7 +38,7 @@ export const useCreateWorkspaceForm = (onClose: () => void) => {
       { name: result.data },
       {
         onError: toast.error,
-        // Runs after useCreateWorkspace refreshed GET /me, so the new workspace's page finds it.
+        // GET /me is refreshed by now, so the new page finds its workspace.
         onSuccess: (created) => {
           close();
           router.push(PAGE_ROUTES.workspace(created.id));

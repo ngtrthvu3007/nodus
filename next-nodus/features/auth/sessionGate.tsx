@@ -11,7 +11,7 @@ import { isUnauthenticated } from "./lib/currentUser";
 
 const AUTH_PAGES: string[] = [PAGE_ROUTES.login, PAGE_ROUTES.register];
 
-// Opened from an emailed link, or on the way to one: shown signed in or not, and never redirected.
+// Never redirected: an emailed link must open signed in or not.
 const EMAIL_LINK_PAGES: string[] = [PAGE_ROUTES.verifyEmail, PAGE_ROUTES.forgotPassword, PAGE_ROUTES.resetPassword];
 
 const FullScreenSpin = () => (
@@ -26,10 +26,7 @@ type SessionGateProps = {
   children: ReactNode;
 };
 
-// Shows the app shell only to a signed-in user whose email is verified: anyone else goes to the login page, and an
-// unverified user sees the verify screen (the API refuses everything else to them).
-// The login and register pages render without the shell, and send a signed-in user home.
-// The sidebar and tabs are mounted only once signed in, so they never call the API without a session.
+// The sidebar and tabs mount only once signed in, so they never call the API without a session.
 export const SessionGate = ({ sidebar, tabs, children }: SessionGateProps) => {
   const pathname = usePathname();
   const router = useRouter();

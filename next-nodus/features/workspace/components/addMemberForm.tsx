@@ -5,12 +5,11 @@ import { FormField } from "@/shared/components";
 import { ROLE_OPTIONS } from "@/shared/constants";
 import { useAddMemberForm } from "../hooks";
 
-// Owners add people who already have an account; there is no email invitation.
 export const AddMemberForm = ({ workspaceId }: { workspaceId: string }) => {
   const form = useAddMemberForm(workspaceId);
 
   return (
-    // items-start keeps the role and the button level with the email when its error shows under it.
+    // items-start: an error under the email must not move the role and the button.
     <form noValidate onSubmit={form.submit}>
       <div className="flex flex-wrap items-start gap-2">
         <FormField label="Email of the person to add" isLabelHidden error={form.error} className="min-w-56 flex-1">

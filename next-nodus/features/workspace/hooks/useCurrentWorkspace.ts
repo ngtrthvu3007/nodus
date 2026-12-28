@@ -5,8 +5,6 @@ import type { WorkspaceSummary } from "@/shared/types";
 
 const NO_WORKSPACES: WorkspaceSummary[] = [];
 
-// The user's workspaces (from GET /me) and the one in the URL; current is undefined outside a workspace page and for
-// a workspace the user is not a member of.
 export const useCurrentWorkspace = () => {
   const workspaceId = useWorkspaceId();
   const { data: user, isPending } = useCurrentUser();

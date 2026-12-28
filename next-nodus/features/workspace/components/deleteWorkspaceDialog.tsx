@@ -15,7 +15,7 @@ type DeleteWorkspaceDialogProps = {
   onClose: () => void;
 };
 
-// The API deletes every folder, doc and link inside without asking, so the name must be typed again first.
+// The API deletes everything inside without asking.
 export const DeleteWorkspaceDialog = ({ workspace, open, onClose }: DeleteWorkspaceDialogProps) => {
   const router = useRouter();
   const toast = useToast();

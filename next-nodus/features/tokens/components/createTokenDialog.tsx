@@ -8,7 +8,7 @@ import { useCreateTokenForm } from "../hooks";
 
 const SCOPE_OPTIONS = Object.values(TOKEN_SCOPE).map((scope) => ({ value: scope, label: TOKEN_SCOPE_LABEL[scope] }));
 
-// The token is shown once, right after it is made; the API keeps only its hash.
+// Shown once: the API keeps only its hash.
 const CreatedTokenNotice = ({ created }: { created: CreatedToken }) => (
   <div className="flex flex-col gap-3 pt-2">
     <Alert type="warning" showIcon title="Copy this token now. You will not be able to see it again." />

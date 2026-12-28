@@ -5,9 +5,6 @@ import { LoadError } from "@/shared/components";
 import { AddMemberForm, MemberList, WorkspaceSettings } from "./components";
 import { useCurrentWorkspace, useMembers } from "./hooks";
 
-// /w/[workspaceId]/members. Every member sees the list and can leave; an owner also adds, changes roles, removes,
-// renames and deletes. A Personal workspace only gets renamed. WorkspacePageGate already answers a workspace the
-// user is not in.
 export const MembersView = () => {
   const { workspaceId, current, isOwner, userId } = useCurrentWorkspace();
   const { data: members, isPending, refetch } = useMembers(workspaceId);

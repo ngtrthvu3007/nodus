@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/api";
 import { CURRENT_USER_KEY } from "../lib/currentUser";
 
 type UseCurrentUserOptions = {
-  // "always": fetch again on mount even with cached data, for a screen that must not act on a stale list.
+  // For a screen that must not act on a stale list.
   refetchOnMount?: "always";
 };
 

@@ -5,8 +5,7 @@ import { useToast } from "@/shared/hooks";
 import { emailSchema } from "../lib/authSchemas";
 import { useRequestPasswordReset } from "./useEmailLinks";
 
-// The API answers the same for every email, so the page does too: `sentTo` says only that the request went through.
-// Too many requests (429) or no connection show in a toast.
+// The API answers the same for every email, so `sentTo` only means the request went through.
 export const useForgotPasswordForm = () => {
   const toast = useToast();
   const request = useRequestPasswordReset();

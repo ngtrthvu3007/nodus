@@ -15,7 +15,7 @@ export const ForgotPasswordView = () => {
   return (
     <AuthCard title="Reset your password">
       {form.sentTo ? (
-        // The same message whether the email has an account or not: the API does not tell either.
+        // The API does not say whether the email has an account.
         <p className={MESSAGE_CLASS}>
           If an account uses <span className="font-semibold text-fg">{form.sentTo}</span>, we sent it a link to choose a
           new password. The link expires in 1 hour.

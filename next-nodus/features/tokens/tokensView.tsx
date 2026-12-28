@@ -7,8 +7,6 @@ import { LoadError } from "@/shared/components";
 import { CreateTokenDialog, TokenList } from "./components";
 import { useTokens } from "./hooks";
 
-// /settings/tokens: personal access tokens for tools outside the browser (MCP, CLI). They belong to the account, not
-// to a workspace, and reach every workspace the user is a member of.
 export const TokensView = () => {
   const { data: tokens, isPending, refetch } = useTokens();
   const [isCreating, setIsCreating] = useState(false);

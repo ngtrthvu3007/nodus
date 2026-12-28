@@ -11,9 +11,7 @@ import { getLastWorkspaceId } from "./lib/lastWorkspace";
 
 const NO_WORKSPACES: WorkspaceSummary[] = [];
 
-// "/": opens the workspace used last, else the first one. Login, register, deleting and leaving a workspace all come
-// here without refreshing GET /me first, so it is fetched again on mount and nothing is decided until it returns:
-// the cached list may still hold a deleted workspace, or (after login) no workspaces at all.
+// Fetched again on mount: the cached list may hold a deleted workspace, or none right after login.
 export const WorkspaceRedirectView = () => {
   const router = useRouter();
   const { data: user, isFetching } = useCurrentUser({ refetchOnMount: "always" });
@@ -35,7 +33,7 @@ export const WorkspaceRedirectView = () => {
     );
   }
 
-  // Every account starts with a personal workspace: this shows only after the user left or deleted all of them.
+  // Only after the user left or deleted every workspace.
   return (
     <Empty description="You are not in any workspace." className="py-24">
       <Button type="primary" onClick={() => setIsCreating(true)}>

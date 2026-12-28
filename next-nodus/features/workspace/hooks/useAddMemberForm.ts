@@ -9,8 +9,6 @@ import { useAddMember } from "./useMembers";
 
 const emailSchema = z.email("Enter a valid email.");
 
-// The API refuses an unknown email (user_not_found) or someone already in (already_member), and limits how often an
-// owner can try; its message shows in a toast.
 export const useAddMemberForm = (workspaceId: string) => {
   const toast = useToast();
   const addMember = useAddMember(workspaceId);
