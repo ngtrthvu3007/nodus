@@ -516,6 +516,13 @@ func TestPersonalWorkspace(t *testing.T) {
 	// Another user's Personal workspace answers 404 first, as for any workspace they are not in.
 	api.expect(api.send(http.MethodDelete, personalPath, bob.session, nil), http.StatusNotFound, "workspace_not_found")
 
+	// now() is the same in the whole test transaction, so without this both workspaces tie on created_at.
+	err := api.db.Table("workspaces").Where("id = ?", alice.workspace).
+		Update("created_at", time.Now().Add(-time.Hour)).Error
+	if err != nil {
+		t.Fatalf("backdate the personal workspace: %v", err)
+	}
+
 	team := api.createWorkspace(alice, "Team")
 	workspaces = api.listWorkspaces(alice.session)
 	isTeamListed := len(workspaces) == 2 && workspaces[1].ID == team && !workspaces[1].IsPersonalWorkspace
