@@ -10,8 +10,6 @@ type PreviewModalProps = {
   onClose: () => void;
 };
 
-// The preview full screen, for reading: the text is one column and the outline stays in view on its right (a menu in
-// the title bar on a narrow screen); the two sit side by side in the middle of the screen.
 export const PreviewModal = ({ open, title, source, resolveWikiLink, onClose }: PreviewModalProps) => {
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const textRef = useRef<HTMLDivElement>(null);

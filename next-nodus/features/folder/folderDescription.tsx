@@ -58,7 +58,6 @@ type DescriptionEditorProps = {
 };
 
 const DescriptionEditor = ({ value, unchanged, saving, onChange, onSave, onCancel }: DescriptionEditorProps) => {
-  // Esc cancels, Ctrl or Cmd + Enter saves.
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") onCancel();
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) onSave();

@@ -10,14 +10,12 @@ type EditorPanelProps = {
   onChange: (content: string) => void;
   editorRef: RefObject<MarkdownEditorHandle | null>;
   saveIndicator: ReactNode;
-  // True on a phone while the preview is shown instead; it stays mounted, and inert keeps the keyboard out of it.
+  // Stays mounted; inert keeps the keyboard out of it.
   isHidden: boolean;
   isPreviewCollapsed: boolean;
   onExpandPreview: () => void;
 };
 
-// The left panel; it is never hidden. Its tab bar mirrors the preview's, so the two panels share one top line. It
-// holds the save status, the Format button and, while the preview is collapsed, the button that brings the preview back.
 export const EditorPanel = ({
   content,
   onChange,
@@ -28,7 +26,7 @@ export const EditorPanel = ({
   onExpandPreview,
 }: EditorPanelProps) => {
   const workspaceId = useWorkspaceId();
-  // Memoized, so the editor gets the same object until the workspace changes; suggestions stay in the workspace.
+  // Memoized so the editor keeps the same object.
   const wikiFetchers = useMemo<WikiFetchers>(
     () => ({ suggest: (query) => suggestDocs(workspaceId, query), getHeadings: getDocHeadings }),
     [workspaceId],

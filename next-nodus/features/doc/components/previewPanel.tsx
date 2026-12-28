@@ -24,10 +24,8 @@ type PreviewPanelProps = {
   onCollapse: () => void;
 };
 
-// The right panel of the doc screen. The tab bar has the Preview and Links tabs, the outline, a full screen view and,
-// in the right corner, the collapse button.
 export const PreviewPanel = ({ docId, title, content, footer, isHidden, onCollapse }: PreviewPanelProps) => {
-  // Typing stays responsive: the preview follows a little behind the editor.
+  // The preview may lag so typing stays responsive.
   const source = useDeferredValue(content);
   const resolveWikiLink = useWikiResolver(docId, source);
   const [activeTab, setActiveTab] = useState(PREVIEW_TAB);
@@ -36,7 +34,7 @@ export const PreviewPanel = ({ docId, title, content, footer, isHidden, onCollap
   const scrollRef = useRef<HTMLDivElement>(null);
 
   return (
-    // A collapsed panel stays mounted; inert keeps the keyboard out of it.
+    // Stays mounted when collapsed; inert keeps the keyboard out of it.
     <div inert={isHidden} className="flex h-full min-w-70 flex-col">
       <Tabs
         size="small"
@@ -75,7 +73,7 @@ export const PreviewPanel = ({ docId, title, content, footer, isHidden, onCollap
       />
 
       <div ref={scrollRef} className="nodus-scroll min-h-0 flex-1 overflow-auto px-6 pb-6">
-        {/* Lines of at most about 72 characters (ADR-001 §5), centered in the panel. */}
+        {/* About 72 characters per line (ADR-001 §5). */}
         <div className="mx-auto max-w-[72ch]">
           {activeTab === LINKS_TAB ? (
             <LinksPanel docId={docId} />

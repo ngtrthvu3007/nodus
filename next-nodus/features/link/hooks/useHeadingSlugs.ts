@@ -8,11 +8,10 @@ export const DOC_HEADINGS_KEY = "doc-headings";
 
 type HeadingSlugs = { docId: string; slugs: string[] };
 
-// Module level, so the Map is only rebuilt when a query result changes.
+// Module level, so the Map is rebuilt only when a query result changes.
 const combineSlugs = (results: UseQueryResult<HeadingSlugs>[]) =>
   new Map(results.flatMap(({ data }) => (data ? [[data.docId, new Set(data.slugs)] as const] : [])));
 
-// The heading slugs of each doc, once loaded; a doc still loading is not in the Map.
 export const useHeadingSlugs = (docIds: string[]) =>
   useQueries({
     queries: docIds.map((docId) => ({
