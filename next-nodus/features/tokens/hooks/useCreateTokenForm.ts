@@ -4,13 +4,13 @@ import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import { TOKEN_SCOPE } from "@/shared/constants";
 import { useToast } from "@/shared/hooks";
-import { toFieldErrors } from "@/shared/libs/fieldErrors";
 import type { TokenScope } from "@/shared/types";
+import { toFieldErrors } from "@/shared/utils";
 import { useCreateToken } from "./useTokens";
 
 const MAX_TOKEN_NAME_LENGTH = 100;
 
-// Same rules as the API: a name of 1-100 characters, and the account password again.
+// Same rules as the API.
 const tokenSchema = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(MAX_TOKEN_NAME_LENGTH, "Name can be at most 100 characters."),
   password: z.string().min(1, "Enter your password."),
@@ -18,8 +18,7 @@ const tokenSchema = z.object({
 
 type FieldErrors = { name?: string; password?: string };
 
-// The made token stays in `created` until the dialog closes: it is the only time it can be shown.
-// A wrong password is 403 invalid_password (not 401), so its toast does not sign the user out.
+// `created` stays until the dialog closes: the token can be shown only once.
 export const useCreateTokenForm = (onClose: () => void) => {
   const toast = useToast();
   const createToken = useCreateToken();

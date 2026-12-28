@@ -1,19 +1,7 @@
-// The workspace opened last, so "/" goes back to it. Browser storage can be missing or blocked: then "/" uses the
-// first workspace, nothing breaks.
+import { readStorage, writeStorage } from "@/shared/utils";
+
 const LAST_WORKSPACE_KEY = "nodus:last-workspace";
 
-export const getLastWorkspaceId = (): string | null => {
-  try {
-    return window.localStorage.getItem(LAST_WORKSPACE_KEY);
-  } catch {
-    return null;
-  }
-};
+export const getLastWorkspaceId = () => readStorage(LAST_WORKSPACE_KEY);
 
-export const setLastWorkspaceId = (workspaceId: string) => {
-  try {
-    window.localStorage.setItem(LAST_WORKSPACE_KEY, workspaceId);
-  } catch {
-    // Not remembered: "/" falls back to the first workspace.
-  }
-};
+export const setLastWorkspaceId = (workspaceId: string) => writeStorage(LAST_WORKSPACE_KEY, workspaceId);
