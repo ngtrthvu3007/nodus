@@ -73,10 +73,7 @@ const VerifyEmailContent = () => {
 
       {status === VERIFY_STATUS.invalidLink && (
         <>
-          <p className={MESSAGE_CLASS}>
-            The link is invalid, has expired or was already used. If you reloaded this page, open the link in your
-            email again.
-          </p>
+          <p className={MESSAGE_CLASS}>The link is invalid, has expired or was already used.</p>
           <NewLinkAction />
         </>
       )}
