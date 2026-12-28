@@ -63,8 +63,8 @@ func newApp(cfg config.Config) (*app, error) {
 
 func (application *app) run(ctx context.Context) error {
 	// Stops with the server: ctx ends on SIGINT/SIGTERM.
-	go runEvery(ctx, sessionCleanupInterval, application.deleteEndedSessions)
-	go runEvery(ctx, emailTokenCleanupInterval, application.deleteEndedEmailTokens)
+	go runCleanup(ctx, "ended sessions", application.authService.DeleteEndedSessions)
+	go runCleanup(ctx, "ended email links", application.authService.DeleteEndedEmailTokens)
 
 	serveErr := make(chan error, 1)
 	go func() {
