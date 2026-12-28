@@ -11,7 +11,7 @@ go-nodus/
 │   │   ├── main.go        # đọc config, newApp, chạy tới khi nhận SIGINT/SIGTERM
 │   │   ├── app.go         # composition root: mở GORM, dựng router + http.Server, TRUSTED_PROXIES, graceful shutdown
 │   │   ├── modules.go     # buildModules: dựng service rồi handler của từng module (DI bằng constructor), ngưỡng rate limit
-│   │   └── jobs.go        # runEvery: job chạy định kỳ tới khi shutdown (xóa session hết hạn mỗi giờ)
+│   │   └── jobs.go        # runCleanup: xóa session và link email hết hạn mỗi giờ, tới khi shutdown
 │   └── mcp/               # MCP server (stdio) — gọi HTTP API, không đụng DB
 ├── internal/
 │   ├── httpx/             # HTTP dùng chung, không chứa domain

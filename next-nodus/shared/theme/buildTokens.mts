@@ -10,8 +10,6 @@ const { theme } = antd;
 // CSS variable name (without the --nodus- prefix) → antd alias token
 const TOKEN_MAP = {
   "color-primary": "colorPrimary",
-  "color-primary-hover": "colorPrimaryHover",
-  "color-primary-active": "colorPrimaryActive",
   "color-primary-soft": "colorPrimaryBg",
   "color-on-primary": "colorTextLightSolid",
   "color-success": "colorSuccess",
@@ -22,7 +20,6 @@ const TOKEN_MAP = {
   "color-fg": "colorText",
   "color-fg-muted": "colorTextSecondary",
   "color-fg-subtle": "colorTextTertiary",
-  "color-fg-disabled": "colorTextQuaternary",
   "color-surface": "colorBgContainer",
   "color-canvas": "colorBgLayout",
   "color-elevated": "colorBgElevated",

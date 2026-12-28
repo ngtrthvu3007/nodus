@@ -2,8 +2,6 @@
 
 :root, .nodus-light {
   --nodus-color-primary: #2563eb;
-  --nodus-color-primary-hover: #4f8af7;
-  --nodus-color-primary-active: #1647c4;
   --nodus-color-primary-soft: #f0f7ff;
   --nodus-color-on-primary: #fff;
   --nodus-color-success: #52c41a;
@@ -14,7 +12,6 @@
   --nodus-color-fg: rgba(15,23,42,0.88);
   --nodus-color-fg-muted: rgba(15,23,42,0.65);
   --nodus-color-fg-subtle: rgba(15,23,42,0.45);
-  --nodus-color-fg-disabled: rgba(15,23,42,0.25);
   --nodus-color-surface: #ffffff;
   --nodus-color-canvas: #f1f5f9;
   --nodus-color-elevated: #ffffff;
@@ -36,8 +33,6 @@
 
 :root[data-theme="dark"] {
   --nodus-color-primary: #629bf8;
-  --nodus-color-primary-hover: #8fbeff;
-  --nodus-color-primary-active: #4979d1;
   --nodus-color-primary-soft: rgba(98, 155, 248, 0.16);
   --nodus-color-on-primary: #111216;
   --nodus-color-success: #49aa19;
@@ -48,7 +43,6 @@
   --nodus-color-fg: rgba(236,236,238,0.85);
   --nodus-color-fg-muted: rgba(236,236,238,0.65);
   --nodus-color-fg-subtle: rgba(236,236,238,0.45);
-  --nodus-color-fg-disabled: rgba(236,236,238,0.25);
   --nodus-color-surface: #27282d;
   --nodus-color-canvas: #212226;
   --nodus-color-elevated: #303136;

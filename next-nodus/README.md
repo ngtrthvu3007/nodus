@@ -24,7 +24,7 @@ The Go API must allow this origin: `ALLOWED_ORIGIN=http://localhost:4000` in `go
 - `shared/theme/tokens.ts` is the single source of design tokens (Slate & Blue, light + dark).
 - `pnpm tokens` (`shared/theme/buildTokens.mts`) regenerates `shared/theme/tokens.css`, which Tailwind maps to utilities such as `bg-primary`, `bg-surface`, `text-fg-muted`, `border-border`.
 - CSS layer order in `app/globals.css`: `theme, base, antd, components, utilities` — Tailwind utilities override antd styles without `!important`.
-- Theme mode lives in `data-theme` on `<html>` (`shared/theme/themeProvider.tsx`, persisted in the `nodus-theme` cookie); `/tokens` shows every token and antd component in both modes.
+- Theme mode lives in `data-theme` on `<html>` (`shared/theme/themeProvider.tsx`, persisted in the `nodus-theme` cookie).
 
 ## Structure
 

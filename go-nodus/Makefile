@@ -27,7 +27,7 @@ schema:
 
 # Generate the Swagger docs (internal/apidocs) from the handler annotations. Served at /swagger/index.html.
 swagger:
-	go tool swag init -g cmd/api/main.go -o internal/apidocs --packageName apidocs --parseInternal
+	go tool swag init -g cmd/api/main.go -o internal/apidocs --packageName apidocs --parseInternal --outputTypes go
 
 # Generate the next migration from the GORM models: make migrate-diff NAME=add_note_position
 migrate-diff: schema

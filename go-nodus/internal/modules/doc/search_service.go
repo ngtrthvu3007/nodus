@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 
 	"go-nodus/internal/db"
-	"go-nodus/internal/httpx"
 )
 
 const maxSearchLimit = 100
@@ -25,11 +24,6 @@ func (service *Service) Search(
 
 	database := service.db.WithContext(ctx)
 
-	_, err := httpx.FindByID[db.Workspace](database, workspaceID, httpx.ErrWorkspaceNotFound)
-	if err != nil {
-		return searchDocsResponse{}, err
-	}
-
 	limit := min(request.Limit, maxSearchLimit)
 
 	query := database.Where("workspace_id = ?", workspaceID)
@@ -40,7 +34,7 @@ func (service *Service) Search(
 
 	// One extra row tells whether another page exists.
 	var docs []db.Doc
-	err = query.Select("id", "folder_id", "parent_doc_id", "title", "content", "updated_at").
+	err := query.Select("id", "folder_id", "parent_doc_id", "title", "content", "updated_at").
 		Order("updated_at DESC, id DESC").Limit(limit + 1).Offset(request.Offset).Find(&docs).Error
 
 	if err != nil {

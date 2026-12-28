@@ -1,6 +1,5 @@
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, type SortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import type { TabsProps } from "antd";
 import { cloneElement, type HTMLAttributes, type ReactElement, type Ref } from "react";
 
@@ -36,7 +35,7 @@ const SortableTabNode = ({ id, node }: { id: string; node: ReactElement<TabNodeP
     className: [node.props.className, dropClass].filter(Boolean).join(" "),
     style: {
       ...node.props.style,
-      transform: CSS.Translate.toString(transform),
+      transform: transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : undefined,
       // antd gives a tab a 0.3s transition on everything, which makes the dragged tab trail the pointer.
       transition: isDragging ? "none" : transition,
     },

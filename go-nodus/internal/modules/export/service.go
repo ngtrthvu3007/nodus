@@ -61,15 +61,10 @@ func (service *Service) BuildDocsZip(
 ) (exportFile, error) {
 	database := service.db.WithContext(ctx)
 
-	_, err := httpx.FindByID[db.Workspace](database, workspaceID, httpx.ErrWorkspaceNotFound)
-	if err != nil {
-		return exportFile{}, err
-	}
-
 	ids := removeDuplicates(request.IDs)
 
 	var docs []db.Doc
-	err = database.Select("id", "title").Where("workspace_id = ? AND id IN ?", workspaceID, ids).Find(&docs).Error
+	err := database.Select("id", "title").Where("workspace_id = ? AND id IN ?", workspaceID, ids).Find(&docs).Error
 
 	if err != nil {
 		return exportFile{}, err

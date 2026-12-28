@@ -94,11 +94,6 @@ func (service *Service) AutocompleteTitles(
 ) ([]titleSuggestion, error) {
 	database := service.db.WithContext(ctx)
 
-	_, err := httpx.FindByID[db.Workspace](database, workspaceID, httpx.ErrWorkspaceNotFound)
-	if err != nil {
-		return nil, err
-	}
-
 	loaded, err := loadWorkspace(database, workspaceID)
 	if err != nil {
 		return nil, err
