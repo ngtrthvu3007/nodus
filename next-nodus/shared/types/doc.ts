@@ -39,7 +39,7 @@ export interface ExportDocsRequest {
 
 export type ImportFailureCode = "invalid_file_type" | "file_too_large" | "invalid_encoding" | "invalid_title";
 
-// Not sent as JSON: the files go in a multipart form (api/doc.ts builds it).
+// Sent as a multipart form, not JSON.
 export interface ImportDocsRequest {
   files: File[];
   parentId: string | null;
@@ -81,7 +81,6 @@ export interface SearchDocsResponse {
   hasMore: boolean;
 }
 
-// The server's copy of a doc, sent in `error.data` of a `version_conflict`.
 export interface DocConflict {
   title: string;
   content: string;

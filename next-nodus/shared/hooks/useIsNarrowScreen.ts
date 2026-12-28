@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-// The server cannot know the screen, so it renders the wide layout; a narrow browser switches right after hydration.
+// The server cannot know the screen, so it renders the wide layout.
 const getServerSnapshot = () => false;
 
 const createMaxWidthHook = (maxWidth: number) => {
@@ -21,8 +21,8 @@ const createMaxWidthHook = (maxWidth: number) => {
   return useMatchesQuery;
 };
 
-// Below Tailwind's `md` breakpoint: a phone, where the sidebar and the page cannot sit side by side.
+// Tailwind's `md`.
 export const useIsNarrowScreen = createMaxWidthHook(767);
 
-// Below Tailwind's `lg` breakpoint: a phone or a tablet, where the editor and the preview cannot sit side by side.
+// Tailwind's `lg`.
 export const useIsCompactScreen = createMaxWidthHook(1023);

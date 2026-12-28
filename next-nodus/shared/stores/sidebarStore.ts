@@ -5,7 +5,6 @@ const DEFAULT_WIDTH = 288;
 type SidebarState = {
   // 0 means collapsed.
   width: number;
-  // Width to restore when the sidebar is opened again.
   openWidth: number;
   resize: (width: number) => void;
   toggle: () => void;

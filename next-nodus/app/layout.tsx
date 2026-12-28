@@ -21,8 +21,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// SessionGate waits for GET /me before it shows any page, so no page can render instantly: this opts the whole app
-// out of the instant-navigation check, which otherwise reports every page as a dropped segment (Next 16, `instant`).
+// SessionGate waits for GET /me, so no page can render instantly; without this Next reports every page.
 export const instant = false;
 
 export const metadata: Metadata = {
@@ -30,7 +29,7 @@ export const metadata: Metadata = {
   description: "Write linked technical docs.",
 };
 
-// Reads the theme cookie so antd is server-rendered in the same mode the head script applies.
+// The cookie lets the server render antd in the user's mode.
 const ThemedProviders = async ({ children }: { children: ReactNode }) => {
   const stored = (await cookies()).get(THEME_COOKIE)?.value;
   return <Providers initialMode={isThemeMode(stored) ? stored : DEFAULT_THEME_MODE}>{children}</Providers>;
@@ -43,7 +42,7 @@ const RootLayout = ({ children }: LayoutProps<"/">) => (
       <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
     </head>
     <body className="flex min-h-full flex-col overflow-hidden">
-      {/* Runtime data (theme cookie, antd's random cache id) must render inside Suspense with cacheComponents */}
+      {/* cacheComponents allows runtime data (theme cookie, antd's random cache id) only in Suspense. */}
       <Suspense fallback={null}>
         <ThemedProviders>
           <SessionGate

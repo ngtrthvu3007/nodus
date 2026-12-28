@@ -11,7 +11,7 @@ export interface DocLinkTarget {
   title: string;
 }
 
-// doc is null for a broken link; the API always sends the key.
+// doc is null for a broken link.
 export interface DocOutgoing {
   ref: string;
   doc: DocLinkTarget | null;
@@ -26,7 +26,7 @@ export interface DocSuggestion {
   id: string;
   title: string;
   path: string;
-  // The shortest text that still points to this doc; what the editor inserts.
+  // The shortest text that still points to this doc.
   ref: string;
 }
 

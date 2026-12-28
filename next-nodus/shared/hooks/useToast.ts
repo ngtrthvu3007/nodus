@@ -1,10 +1,10 @@
 import { App } from "antd";
 import { ApiError } from "@/shared/libs/httpClient";
 
-// The API already sends a readable message; anything else (no response at all) is a connection problem.
+// Not an API error: there was no response at all.
 const getErrorMessage = (error: unknown) => (error instanceof ApiError ? error.message : "Could not reach the server.");
 
-// antd's `message` can only sit at the top, so toasts use `notification` (bottom right, set on <App> in providers.tsx).
+// antd's `message` cannot sit at the bottom right.
 export const useToast = () => {
   const { notification } = App.useApp();
 

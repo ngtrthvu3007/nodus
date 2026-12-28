@@ -9,7 +9,6 @@ import type {
 } from "@/shared/types";
 import { API_ROUTES } from "@/shared/constants";
 
-// signal: lets the client cancel the request; not an API parameter.
 export const getFolder = (id: string, signal?: AbortSignal) =>
   httpClient.get<FolderDetail>(API_ROUTES.folder(id), { signal });
 
