@@ -16,6 +16,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
+	"go-nodus/internal/config"
 	"go-nodus/internal/httpx"
 	"go-nodus/internal/mail"
 )
@@ -86,7 +87,7 @@ func newTestAPI(t *testing.T) *testAPI {
 		}
 	})
 
-	built := buildModules(tx, testOrigin, mail.LogSender{})
+	built := buildModules(tx, testOrigin, mail.LogSender{}, config.OAuth{})
 
 	return &testAPI{t: t, router: httpx.NewRouter(testOrigin, built.authenticate, built.modules...), db: tx}
 }

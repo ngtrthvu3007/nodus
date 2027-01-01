@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"go-nodus/internal/config"
 	"go-nodus/internal/httpx"
 	"go-nodus/internal/mail"
 	"go-nodus/internal/modules/auth"
@@ -20,12 +21,15 @@ var publicRoutes = map[string]bool{
 	"POST /auth/verify-email":    true,
 	"POST /auth/password/forgot": true,
 	"POST /auth/password/reset":  true,
+
+	"GET /auth/:provider/start":    true,
+	"GET /auth/:provider/callback": true,
 }
 
 // Every entry of auth's tokenRoutes must be a route that exists: a typo there would silently close a docs route to
 // tokens. No database is needed, so this runs in CI.
 func TestTokenRoutesExist(t *testing.T) {
-	built := buildModules(nil, testOrigin, mail.LogSender{})
+	built := buildModules(nil, testOrigin, mail.LogSender{}, config.OAuth{})
 	router := httpx.NewRouter(testOrigin, built.authenticate, built.modules...)
 
 	registered := map[string]bool{}

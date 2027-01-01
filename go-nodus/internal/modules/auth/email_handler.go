@@ -60,7 +60,7 @@ func (handler *Handler) sendPasswordResetLink(ginContext *gin.Context) {
 	ginContext.Status(http.StatusNoContent)
 }
 
-// @Summary	Set a new password with the token of the emailed link; signs out everywhere and revokes every token
+// @Summary	Set a new password with the token of the emailed link; signs out everywhere, revokes every token, unlinks providers
 // @Tags		auth
 // @Param		body	body	resetPasswordRequest	true	"Token from the link and the new password (12-64 characters)"
 // @Success	204

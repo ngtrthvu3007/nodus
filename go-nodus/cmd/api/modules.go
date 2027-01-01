@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"go-nodus/internal/config"
 	"go-nodus/internal/httpx"
 	"go-nodus/internal/mail"
 	"go-nodus/internal/modules/auth"
@@ -27,7 +28,7 @@ const (
 	registrationsPerIP = 10
 	registrationWindow = time.Hour
 
-	// Wrong passwords when creating a token, per signed-in user.
+	// Wrong passwords when creating a token or changing sign-in methods, per signed-in user.
 	reauthAttemptsPerUser = 5
 	reauthWindow          = 15 * time.Minute
 
@@ -54,7 +55,12 @@ type apiModules struct {
 }
 
 // buildModules constructs every API module with its dependencies. Emailed links point to allowedOrigin, the frontend.
-func buildModules(database *gorm.DB, allowedOrigin string, mailSender mail.Sender) apiModules {
+func buildModules(
+	database *gorm.DB,
+	allowedOrigin string,
+	mailSender mail.Sender,
+	oauthConfig config.OAuth,
+) apiModules {
 	limiters := auth.Limiters{
 		LoginPerEmail:             ratelimit.New(loginAttemptsPerEmail, loginWindow),
 		LoginPerIP:                ratelimit.New(loginAttemptsPerIP, loginWindow),
@@ -65,8 +71,13 @@ func buildModules(database *gorm.DB, allowedOrigin string, mailSender mail.Sende
 		ForgotPasswordPerEmail:    ratelimit.New(passwordResetsPerEmail, emailLinkWindow),
 	}
 	emails := auth.EmailSettings{Sender: mailSender, AppURL: allowedOrigin}
+	oauth := auth.NewOAuthSettings(oauthConfig.APIURL, map[string]auth.OAuthClient{
+		auth.ProviderGitHub: auth.OAuthClient(oauthConfig.GitHub),
+		auth.ProviderGoogle: auth.OAuthClient(oauthConfig.Google),
+		auth.ProviderGitLab: auth.OAuthClient(oauthConfig.GitLab),
+	})
 	hasher := auth.NewPasswordHasher(maxConcurrentPasswordHashes)
-	authService := auth.NewService(database, limiters, hasher, emails)
+	authService := auth.NewService(database, limiters, hasher, emails, oauth)
 	authHandler := auth.NewHandler(authService, allowedOrigin)
 
 	// One permission check (workspace.CanAccess) for every docs route; Guard runs it on routes with :workspaceId.

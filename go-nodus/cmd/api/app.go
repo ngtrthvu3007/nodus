@@ -38,7 +38,7 @@ func newApp(cfg config.Config) (*app, error) {
 		return nil, err
 	}
 
-	built := buildModules(database, cfg.AllowedOrigin, newMailSender(cfg.SMTP))
+	built := buildModules(database, cfg.AllowedOrigin, newMailSender(cfg.SMTP), cfg.OAuth)
 	router := httpx.NewRouter(cfg.AllowedOrigin, built.authenticate, built.modules...)
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 

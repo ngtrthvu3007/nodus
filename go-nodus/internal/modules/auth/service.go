@@ -42,7 +42,7 @@ type Limiters struct {
 	LoginPerEmail *ratelimit.Limiter
 	LoginPerIP    *ratelimit.Limiter
 	RegisterPerIP *ratelimit.Limiter
-	// Wrong passwords when creating a token, per signed-in user.
+	// Wrong passwords when creating a token or changing sign-in methods, per signed-in user.
 	ReauthPerUser *ratelimit.Limiter
 	// Emails asked for: a new verification link per user, a reset link per IP and per email.
 	ResendVerificationPerUser *ratelimit.Limiter
@@ -61,12 +61,29 @@ type Service struct {
 	limiters Limiters
 	hasher   *PasswordHasher
 	emails   EmailSettings
+	oauth    OAuthSettings
+	// Signs the cookies of OAuth flows and reauths. Made at start, kept in memory: a restart ends those in progress.
+	// Several API instances would need a shared key.
+	cookieKey []byte
 	// Work left running after a request answered (emails, reset links), so tests can wait for it.
 	background sync.WaitGroup
 }
 
-func NewService(database *gorm.DB, limiters Limiters, hasher *PasswordHasher, emails EmailSettings) *Service {
-	return &Service{db: database, limiters: limiters, hasher: hasher, emails: emails}
+func NewService(
+	database *gorm.DB,
+	limiters Limiters,
+	hasher *PasswordHasher,
+	emails EmailSettings,
+	oauth OAuthSettings,
+) *Service {
+	return &Service{
+		db:        database,
+		limiters:  limiters,
+		hasher:    hasher,
+		emails:    emails,
+		oauth:     oauth,
+		cookieKey: []byte(generateSecret()),
+	}
 }
 
 // WaitBackground waits for the emails still being sent; each one ends within emailSendTimeout. Shutdown calls it

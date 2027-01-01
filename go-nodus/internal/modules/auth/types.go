@@ -53,10 +53,43 @@ type WorkspaceSummary struct {
 	IsPersonalWorkspace bool      `json:"isPersonal"`
 }
 
+// Password is required when the account has one; an account without one signs in again at a provider instead. The same
+// holds for linkProviderRequest and unlinkProviderRequest.
 type createTokenRequest struct {
 	Name     string `json:"name" binding:"required"`
 	Scope    string `json:"scope" binding:"required,oneof=docs:read docs:write"`
-	Password string `json:"password" binding:"required"`
+	Password string `json:"password"`
+}
+
+// Redirect is the frontend page to return to, as a full URL; empty is its home page.
+type linkProviderRequest struct {
+	Password string `json:"password"`
+	Redirect string `json:"redirect" binding:"max=2000"`
+}
+
+type reauthRequest struct {
+	Redirect string `json:"redirect" binding:"max=2000"`
+}
+
+// startFlowResponse is the provider page to open in the same browser.
+type startFlowResponse struct {
+	AuthorizationURL string `json:"authorizationUrl"`
+}
+
+type unlinkProviderRequest struct {
+	Password string `json:"password"`
+}
+
+type signInMethodsResponse struct {
+	HasPassword bool               `json:"hasPassword"`
+	Providers   []providerResponse `json:"providers"`
+}
+
+// providerResponse: Email is the one at the provider when it was linked, which can differ from the account's.
+type providerResponse struct {
+	Name   string `json:"name"`
+	Linked bool   `json:"linked"`
+	Email  string `json:"email"`
 }
 
 type tokenResponse struct {

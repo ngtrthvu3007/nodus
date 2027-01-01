@@ -89,6 +89,7 @@ Mỗi handler cần annotation `@Summary`, `@Tags`, `@Param`, `@Success`, `@Fail
 | `ALLOWED_ORIGIN` | Frontend gọi API (`http://localhost:4000`) |
 | `TRUSTED_PROXIES` | Không bắt buộc. Danh sách IP hoặc CIDR của reverse proxy, cách nhau bởi dấu phẩy, mà API tin header `X-Forwarded-For`. Để trống (mặc định): không tin proxy nào, IP client là IP của kết nối. Chạy sau proxy mà không khai báo thì mọi client chung một IP, và giới hạn đăng nhập theo IP áp cho tất cả |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Gửi link xác minh email và đặt lại mật khẩu. STARTTLS bắt buộc (server không có STARTTLS bị từ chối, trừ `localhost`, vd. Mailpit), `SMTP_PORT` mặc định `587` (không hỗ trợ cổng 465). Có `SMTP_HOST` thì bắt buộc `SMTP_FROM` (vd. `Nodus <no-reply@example.com>`). Để trống `SMTP_HOST` (dev): email, kể cả link, chỉ ghi ra log của API |
+| `API_URL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITLAB_CLIENT_ID`, `GITLAB_CLIENT_SECRET` | Đăng nhập OAuth. Provider không có client ID thì tắt; có thì bắt buộc secret và `API_URL` (URL công khai của API). Callback đăng ký ở provider: `<API_URL>/auth/<github\|google\|gitlab>/callback` |
 | `GIN_MODE=release` | Production |
 
 ## Schema changes

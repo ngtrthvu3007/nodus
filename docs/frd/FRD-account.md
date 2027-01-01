@@ -47,14 +47,24 @@ Không có đăng nhập không mật khẩu (magic link). Đăng nhập tách k
 
 ### Gộp tài khoản theo email
 
-- Đăng nhập bằng phương thức mới mà email **đã xác minh** trùng với tài khoản đang có → **không tự gộp** (`409 account_exists`); yêu cầu đăng nhập bằng phương thức cũ rồi gắn thêm từ trang cài đặt (tự gộp theo email cho phép chiếm tài khoản nếu provider trả email chưa xác minh).
+- Đăng nhập bằng phương thức mới mà email **đã xác minh** trùng với tài khoản đang có → **không tự gộp** (`account_exists`); yêu cầu đăng nhập bằng phương thức cũ rồi gắn thêm từ trang cài đặt (tự gộp theo email cho phép chiếm tài khoản nếu provider trả email chưa xác minh).
+
+### Đăng nhập bằng GitHub, Google, GitLab
+
+- Lần đầu đăng nhập chỉ tạo tài khoản khi provider trả email đã xác minh. Provider không trả email (GitLab khi người dùng không để email công khai) → `provider_email_missing`; email chưa xác minh → `provider_email_not_verified`. Email của tài khoản mới coi như đã xác minh.
+- Lỗi khi từ provider quay về không trả JSON mà chuyển trình duyệt về app kèm `?error=<code>`: đăng nhập về `/login`, gắn provider hoặc xác thực lại về trang đã bắt đầu (hết phiên thì về `/login`).
+- Mỗi tài khoản gắn tối đa một tài khoản của mỗi provider (`provider_already_linked`). Tài khoản provider đã gắn vào người khác → `identity_taken`.
+- Gắn, gỡ provider và tạo PAT phải xác thực lại: nhập mật khẩu; tài khoản không có mật khẩu thì đăng nhập lại bằng provider đã gắn, có hiệu lực 10 phút trong đúng phiên đó (thiếu → `403 reauth_required`).
+- Không gỡ được phương thức đăng nhập cuối cùng (`409 last_sign_in_method`).
+- Xem được tài khoản có mật khẩu không, và provider nào dùng được hoặc đã gắn.
+- Luồng đăng nhập hết hạn sau 10 phút (`invalid_state`). Xong chỉ quay về trang của app; địa chỉ khác → `400 invalid_redirect`.
 
 ### Email + mật khẩu
 
 - Mật khẩu dài 12–64 ký tự; không ép quy tắc thành phần (hoa, số, ký tự đặc biệt), chặn mật khẩu phổ biến. Lưu bằng hàm băm chậm, không bao giờ lưu dạng đọc được ([[ADR-002-auth]]).
 - Xác minh email bằng link gửi qua email, link hết hạn sau 24 giờ, dùng một lần; gửi lại link thì link cũ mất hiệu lực.
 - Email chưa xác minh: mọi API trả `403 email_not_verified`, áp dụng cho cả phiên đăng nhập lẫn PAT, trừ xem tài khoản đang đăng nhập (`GET /me`), đăng xuất, xác minh email và gửi lại link xác minh.
-- Quên mật khẩu: gửi link đặt lại, dùng một lần, hết hạn sau 1 giờ; API trả cùng một kết quả dù email có tài khoản hay không. Tài khoản không có mật khẩu (chỉ OAuth) không nhận link. Đặt lại xong thì đăng xuất mọi phiên cũ, **thu hồi mọi PAT** (đặt lại là cách lấy lại tài khoản bị chiếm, mà kẻ biết mật khẩu tạo được PAT) và đánh dấu email đã xác minh. Đổi mật khẩu khi đang đăng nhập (đã xác thực lại) thì giữ PAT.
+- Quên mật khẩu: gửi link đặt lại, dùng một lần, hết hạn sau 1 giờ; API trả cùng một kết quả dù email có tài khoản hay không. Tài khoản không có mật khẩu (chỉ OAuth) không nhận link. Đặt lại xong thì đăng xuất mọi phiên cũ, **thu hồi mọi PAT** (đặt lại là cách lấy lại tài khoản bị chiếm, mà kẻ biết mật khẩu tạo được PAT), **gỡ mọi provider đã gắn** (cùng lý do; người dùng tự gắn lại) và đánh dấu email đã xác minh. Đổi mật khẩu khi đang đăng nhập (đã xác thực lại) thì giữ PAT.
 - Giới hạn số lần đăng nhập sai theo email và IP.
 - Thông báo lỗi đăng nhập không tiết lộ email có tồn tại hay không. Đăng ký bằng email đã có trả `email_taken` (lộ email đã đăng ký): chấp nhận ở giai đoạn này.
 
