@@ -29,3 +29,6 @@ ALTER TABLE "public"."email_tokens" ADD CONSTRAINT "email_tokens_kind" CHECK ("k
 
 -- The app stores emails trimmed and lowercased (auth.NormalizeEmail); the unique index relies on it.
 ALTER TABLE "public"."users" ADD CONSTRAINT "users_email_lowercase" CHECK ("email" = lower("email"));
+
+-- The OAuth providers a user can sign in with.
+ALTER TABLE "public"."user_identities" ADD CONSTRAINT "user_identities_provider" CHECK ("provider" IN ('github', 'google', 'gitlab'));
