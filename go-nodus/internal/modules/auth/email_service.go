@@ -136,8 +136,9 @@ func (service *Service) issueResetMessage(ctx context.Context, email string) (*m
 	return &message, nil
 }
 
-// ResetPassword sets the new password, ends every session and revokes every token, in one transaction: a reset is how
-// a taken-over account is recovered, and whoever knew the old password could have made a token. The link proves the
+// ResetPassword sets the new password, unlinks every provider, ends every session and revokes every token, in one
+// transaction: a reset is how a taken-over account is recovered, and whoever knew the old password could have linked
+// their own provider or made a token. The link proves the
 // user owns the email, so it is verified too, and the failed logins counted for it are forgotten: the owner can sign
 // in with the new password at once.
 func (service *Service) ResetPassword(ctx context.Context, request resetPasswordRequest) error {
@@ -166,6 +167,12 @@ func (service *Service) ResetPassword(ctx context.Context, request resetPassword
 			"password_hash":     passwordHash,
 			"email_verified_at": gorm.Expr("coalesce(email_verified_at, ?)", now),
 		}).Error
+		if err != nil {
+			return err
+		}
+
+		// Before the sessions: a provider sign-in in progress holds its identity row, so its new session is deleted too.
+		err = tx.Delete(&db.UserIdentity{}, "user_id = ?", userID).Error
 		if err != nil {
 			return err
 		}
@@ -239,7 +246,7 @@ func (service *Service) buildResetMessage(email string, token string) mail.Messa
 		To:      email,
 		Subject: "Reset your Nodus password",
 		Text: "Open this link to choose a new password:\n\n" + link + "\n\n" +
-			"The link works once and expires in 1 hour. Resetting signs you out everywhere and revokes your " +
-			"access tokens. If you did not ask for this, ignore this email.\n",
+			"The link works once and expires in 1 hour. Resetting signs you out everywhere, revokes your " +
+			"access tokens and unlinks GitHub, Google and GitLab. If you did not ask for this, ignore this email.\n",
 	}
 }

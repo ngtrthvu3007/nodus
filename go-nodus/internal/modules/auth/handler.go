@@ -28,10 +28,17 @@ func (handler *Handler) RegisterRoutes(router gin.IRouter) {
 	router.POST("/auth/password/forgot", httpx.ParseJSONBody[forgotPasswordRequest](), handler.sendPasswordResetLink)
 	router.POST("/auth/password/reset", httpx.ParseJSONBody[resetPasswordRequest](), handler.setNewPassword)
 
+	router.GET("/auth/:provider/start", handler.startOAuth)
+	router.GET("/auth/:provider/callback", handler.finishOAuth)
+
 	// Session only: none of these is in tokenRoutes, so a token gets 403.
 	router.POST("/auth/logout", handler.logoutSession)
 	router.POST("/auth/logout-all", handler.logoutAllSessions)
 	router.POST("/auth/verify-email/resend", handler.resendVerificationEmail)
+	router.GET("/auth/providers", handler.getSignInMethods)
+	router.POST("/auth/:provider/reauth", httpx.ParseJSONBody[reauthRequest](), handler.reauthWithProvider)
+	router.POST("/auth/:provider/link", httpx.ParseJSONBody[linkProviderRequest](), handler.linkProvider)
+	router.POST("/auth/:provider/unlink", httpx.ParseJSONBody[unlinkProviderRequest](), handler.unlinkProvider)
 	router.GET("/me", handler.getCurrentUser)
 	router.GET("/tokens", handler.getTokenList)
 	router.POST("/tokens", httpx.ParseJSONBody[createTokenRequest](), handler.issueToken)
@@ -129,6 +136,14 @@ func (handler *Handler) getCurrentUser(ginContext *gin.Context) {
 	httpx.WriteOK(ginContext, http.StatusOK, user)
 }
 
+// getSessionCaller is for the routes that re-authenticate the user.
+func getSessionCaller(ginContext *gin.Context) sessionCaller {
+	principal := GetPrincipal(ginContext)
+	reauthCookie, _ := ginContext.Cookie(reauthCookieName)
+
+	return sessionCaller{userID: principal.UserID, sessionID: principal.SessionID, reauthCookie: reauthCookie}
+}
+
 func getClientInfo(ginContext *gin.Context) clientInfo {
 	// No cookie is not an error: previousSessionToken is then empty.
 	previousSessionToken, _ := ginContext.Cookie(sessionCookieName)
@@ -142,23 +157,21 @@ func getClientInfo(ginContext *gin.Context) clientInfo {
 
 // The cookie lives as long as the session can (30 days); the server enforces the 14-day idle limit.
 func writeSessionCookie(ginContext *gin.Context, sessionToken string) {
-	http.SetCookie(ginContext.Writer, &http.Cookie{
-		Name:     sessionCookieName,
-		Value:    sessionToken,
-		Path:     "/",
-		MaxAge:   int(sessionLifetime.Seconds()),
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteLaxMode,
-	})
+	writeCookie(ginContext, sessionCookieName, sessionToken, int(sessionLifetime.Seconds()))
 }
 
 func clearSessionCookie(ginContext *gin.Context) {
+	writeCookie(ginContext, sessionCookieName, "", -1)
+}
+
+// writeCookie: SameSite=Lax still sends the cookie on the redirect back from an OAuth provider. A negative maxAge
+// deletes it.
+func writeCookie(ginContext *gin.Context, name string, value string, maxAge int) {
 	http.SetCookie(ginContext.Writer, &http.Cookie{
-		Name:     sessionCookieName,
-		Value:    "",
+		Name:     name,
+		Value:    value,
 		Path:     "/",
-		MaxAge:   -1,
+		MaxAge:   maxAge,
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,

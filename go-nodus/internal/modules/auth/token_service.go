@@ -22,12 +22,11 @@ var (
 	errInvalidTokenName = httpx.NewError(http.StatusBadRequest, "invalid_params", "Name must be 1-100 characters")
 )
 
-// CreateToken asks for the password again before making a token, and limits how often it can be tried per user, so a
-// stolen session cannot guess the password here. The response is the only place the token appears; only its SHA-256
-// is stored.
+// CreateToken re-authenticates the user first, so a stolen session cannot make a token. The response is the only
+// place the token appears; only its SHA-256 is stored.
 func (service *Service) CreateToken(
 	ctx context.Context,
-	userID uuid.UUID,
+	caller sessionCaller,
 	request createTokenRequest,
 ) (createdTokenResponse, error) {
 	database := service.db.WithContext(ctx)
@@ -37,21 +36,14 @@ func (service *Service) CreateToken(
 		return createdTokenResponse{}, errInvalidTokenName
 	}
 
-	limitKey := userID.String()
-	if !service.limiters.ReauthPerUser.Attempt(limitKey) {
-		return createdTokenResponse{}, httpx.ErrRateLimited
-	}
-
-	err := service.checkUserPassword(ctx, userID, normalizePassword(request.Password))
+	err := service.reauthenticate(ctx, caller, request.Password)
 	if err != nil {
 		return createdTokenResponse{}, err
 	}
 
-	service.limiters.ReauthPerUser.Reset(limitKey)
-
 	token := generateToken()
 	record := db.PersonalAccessToken{
-		UserID:    userID,
+		UserID:    caller.userID,
 		Name:      name,
 		TokenHash: hashSecret(token),
 		Scope:     request.Scope,
@@ -155,28 +147,4 @@ func (service *Service) ResolveToken(ctx context.Context, token string) (Princip
 		Scope:         record.Scope,
 		EmailVerified: record.EmailVerifiedAt != nil,
 	}, nil
-}
-
-// checkUserPassword re-authenticates a signed-in user. A wrong password is 403, not 401,
-// so the frontend does not take it for an ended session.
-func (service *Service) checkUserPassword(ctx context.Context, userID uuid.UUID, password string) error {
-	user, err := httpx.FindByID[db.User](service.db.WithContext(ctx), userID, errUnauthenticated)
-	if err != nil {
-		return err
-	}
-
-	if user.PasswordHash == nil {
-		return errInvalidPassword
-	}
-
-	ok, err := service.hasher.verify(ctx, password, *user.PasswordHash)
-	if err != nil {
-		return err
-	}
-
-	if !ok {
-		return errInvalidPassword
-	}
-
-	return nil
 }

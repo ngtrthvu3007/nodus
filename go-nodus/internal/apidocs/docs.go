@@ -163,7 +163,7 @@ const docTemplate = `{
                 "tags": [
                     "auth"
                 ],
-                "summary": "Set a new password with the token of the emailed link; signs out everywhere and revokes every token",
+                "summary": "Set a new password with the token of the emailed link; signs out everywhere, revokes every token, unlinks providers",
                 "parameters": [
                     {
                         "description": "Token from the link and the new password (12-64 characters)",
@@ -181,6 +181,46 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/providers": {
+            "get": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "List the sign-in methods of the account: password, and each provider that is available or linked",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/httpx.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/auth.signInMethodsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/httpx.ErrorBody"
                         }
@@ -293,6 +333,294 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/{provider}/callback": {
+            "get": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Return from the provider: signs in, links or re-authenticates, then redirects to the app (?error=\u003ccode\u003e)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "github, google or gitlab",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set by the provider",
+                        "name": "code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set by the provider",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Found"
+                    }
+                }
+            }
+        },
+        "/auth/{provider}/link": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Start linking a provider to the signed-in account; open the returned URL in the same browser",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "github, google or gitlab",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Password, and the frontend page to return to",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.linkProviderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/httpx.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/auth.startFlowResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/{provider}/reauth": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Start signing in again at a linked provider, in place of the password for an account without one (10 minutes)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "github, google or gitlab",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The frontend page to return to",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.reauthRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/httpx.SuccessBody"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/auth.startFlowResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/{provider}/start": {
+            "get": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign in with a provider: open in the browser, it redirects to the provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "github, google or gitlab",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Frontend page to return to (full URL); its home page by default",
+                        "name": "redirect",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Found"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/{provider}/unlink": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Remove a provider from the signed-in account; the last sign-in method cannot be removed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "github, google or gitlab",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/auth.unlinkProviderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorBody"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/httpx.ErrorBody"
                         }
@@ -1210,7 +1538,7 @@ const docTemplate = `{
                 "summary": "Create a personal access token; the token is shown in this response only",
                 "parameters": [
                     {
-                        "description": "Name, scope and the password again",
+                        "description": "Name, scope and the password again (without one: POST /auth/{provider}/reauth first)",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -2334,7 +2662,6 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "name",
-                "password",
                 "scope"
             ],
             "properties": {
@@ -2402,6 +2729,18 @@ const docTemplate = `{
                 }
             }
         },
+        "auth.linkProviderRequest": {
+            "type": "object",
+            "properties": {
+                "password": {
+                    "type": "string"
+                },
+                "redirect": {
+                    "type": "string",
+                    "maxLength": 2000
+                }
+            }
+        },
         "auth.loginRequest": {
             "type": "object",
             "required": [
@@ -2415,6 +2754,29 @@ const docTemplate = `{
                 },
                 "password": {
                     "type": "string"
+                }
+            }
+        },
+        "auth.providerResponse": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "linked": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "auth.reauthRequest": {
+            "type": "object",
+            "properties": {
+                "redirect": {
+                    "type": "string",
+                    "maxLength": 2000
                 }
             }
         },
@@ -2450,6 +2812,28 @@ const docTemplate = `{
                 }
             }
         },
+        "auth.signInMethodsResponse": {
+            "type": "object",
+            "properties": {
+                "hasPassword": {
+                    "type": "boolean"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/auth.providerResponse"
+                    }
+                }
+            }
+        },
+        "auth.startFlowResponse": {
+            "type": "object",
+            "properties": {
+                "authorizationUrl": {
+                    "type": "string"
+                }
+            }
+        },
         "auth.tokenResponse": {
             "type": "object",
             "properties": {
@@ -2466,6 +2850,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "scope": {
+                    "type": "string"
+                }
+            }
+        },
+        "auth.unlinkProviderRequest": {
+            "type": "object",
+            "properties": {
+                "password": {
                     "type": "string"
                 }
             }

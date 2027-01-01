@@ -82,7 +82,7 @@ func (sender fakeSender) Send(_ context.Context, message mail.Message) error {
 func newTestService(t *testing.T, limiters Limiters) *Service {
 	emails := EmailSettings{Sender: fakeSender{messages: make(chan mail.Message, 100)}, AppURL: testAllowedOrigin}
 
-	return NewService(openTestDB(t), limiters, NewPasswordHasher(4), emails)
+	return NewService(openTestDB(t), limiters, NewPasswordHasher(4), emails, OAuthSettings{})
 }
 
 // verifyTestUser marks the email verified, for tests about something else: unverified, only /me answers.
@@ -282,14 +282,14 @@ func TestRevokedToken(t *testing.T) {
 
 	request := createTokenRequest{Name: "cli", Scope: ScopeDocsRead, Password: "wrong"}
 
-	_, err := service.CreateToken(ctx, user.ID, request)
+	_, err := service.CreateToken(ctx, sessionCaller{userID: user.ID}, request)
 	if !errors.Is(err, errInvalidPassword) {
 		t.Fatalf("create with a wrong password = %v, want invalid_password", err)
 	}
 
 	request.Password = testPassword
 
-	created, err := service.CreateToken(ctx, user.ID, request)
+	created, err := service.CreateToken(ctx, sessionCaller{userID: user.ID}, request)
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}
@@ -338,7 +338,7 @@ func TestTokenThroughMiddleware(t *testing.T) {
 	createToken := func(scope string) createdTokenResponse {
 		request := createTokenRequest{Name: scope, Scope: scope, Password: testPassword}
 
-		created, err := service.CreateToken(ctx, user.ID, request)
+		created, err := service.CreateToken(ctx, sessionCaller{userID: user.ID}, request)
 		if err != nil {
 			t.Fatalf("create %s token: %v", scope, err)
 		}
@@ -427,21 +427,21 @@ func TestCreateTokenPasswordLimit(t *testing.T) {
 	wrong := createTokenRequest{Name: "cli", Scope: ScopeDocsRead, Password: "wrong horse battery staple"}
 	right := createTokenRequest{Name: "cli", Scope: ScopeDocsRead, Password: testPassword}
 
-	_, err := service.CreateToken(ctx, user.ID, wrong)
+	_, err := service.CreateToken(ctx, sessionCaller{userID: user.ID}, wrong)
 	if !errors.Is(err, errInvalidPassword) {
 		t.Fatalf("first wrong password = %v, want invalid_password", err)
 	}
 
-	_, err = service.CreateToken(ctx, user.ID, right)
+	_, err = service.CreateToken(ctx, sessionCaller{userID: user.ID}, right)
 	if err != nil {
 		t.Fatalf("right password under the limit: %v", err)
 	}
 
 	for range 2 {
-		_, _ = service.CreateToken(ctx, user.ID, wrong)
+		_, _ = service.CreateToken(ctx, sessionCaller{userID: user.ID}, wrong)
 	}
 
-	_, err = service.CreateToken(ctx, user.ID, right)
+	_, err = service.CreateToken(ctx, sessionCaller{userID: user.ID}, right)
 	if !errors.Is(err, httpx.ErrRateLimited) {
 		t.Fatalf("past the limit = %v, want rate_limited even with the right password", err)
 	}

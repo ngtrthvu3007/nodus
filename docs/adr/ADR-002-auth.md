@@ -1,6 +1,6 @@
 # ADR-002 — Cơ chế xác thực
 
-> Trạng thái: **Đã chốt** — 2026-11-07 (chuyển từ [[FRD-account]]; quyết định gốc ở [[ADR-001-tech-stack]]). Cập nhật 2026-11-21: kiểm tra `Origin` cả ở route public, kiểm tra scope của PAT trong `canAccess`, xóa workspace cascade. Cập nhật 2026-12-01 (hardening sau PR #20): PAT bị chặn mặc định, ngưỡng rate limit, trusted proxies, giới hạn argon2 chạy song song, job dọn session. Cập nhật 2026-12-03: workspace cá nhân không xóa được, không thêm member (NOD-90). Cập nhật 2026-12-15: xác minh email và đặt lại mật khẩu qua SMTP; chặn tài khoản chưa xác minh (cả session lẫn PAT), đặt lại mật khẩu thu hồi PAT. Yêu cầu người dùng thấy xem [[FRD-account]].
+> Trạng thái: **Đã chốt** — 2026-11-07 (chuyển từ [[FRD-account]]; quyết định gốc ở [[ADR-001-tech-stack]]). Cập nhật 2026-11-21: kiểm tra `Origin` cả ở route public, kiểm tra scope của PAT trong `canAccess`, xóa workspace cascade. Cập nhật 2026-12-01 (hardening sau PR #20): PAT bị chặn mặc định, ngưỡng rate limit, trusted proxies, giới hạn argon2 chạy song song, job dọn session. Cập nhật 2026-12-03: workspace cá nhân không xóa được, không thêm member (NOD-90). Cập nhật 2026-12-15: xác minh email và đặt lại mật khẩu qua SMTP; chặn tài khoản chưa xác minh (cả session lẫn PAT), đặt lại mật khẩu thu hồi PAT. Cập nhật 2026-12-29 (NOD-93): xác thực lại bằng provider, đặt lại mật khẩu gỡ provider, lỗi callback chuyển về app. Yêu cầu người dùng thấy xem [[FRD-account]].
 
 ## Quyết định
 
@@ -40,7 +40,7 @@
 - Đăng nhập xong luôn cấp session mới (chống session fixation), và xóa session cũ mà cookie của trình duyệt đang giữ. `sessions.user_agent` cắt còn 255 ký tự. Session hết hạn hoặc quá 14 ngày không dùng bị xóa khi user đăng nhập lại, và bởi job chạy mỗi giờ (index `sessions.expires_at`).
 - CSRF: `SameSite=Lax` + kiểm tra `Origin` cho mọi request thay đổi dữ liệu, **kể cả route public** (`/auth/login`, `/auth/register`, chống login CSRF): chỉ nhận `ALLOWED_ORIGIN` hoặc chính host của API (Swagger UI); request không có `Origin` (curl, MCP, script) đi qua. Kiểm tra nằm trong auth middleware, không dựa vào lớp CORS; FE và BE cùng site (`app.` / `api.` cùng tên miền).
 - Xác thực lại cho thao tác nhạy cảm: đổi mật khẩu, gắn/gỡ phương thức đăng nhập, xóa tài khoản, tạo PAT.
-- Đặt lại mật khẩu (qua link email) trong **một transaction**: đổi hash, xóa mọi session, **thu hồi mọi PAT** (`revoked_at`), đặt `email_verified_at` nếu chưa có (dùng được link nghĩa là sở hữu email); không tự đăng nhập. Đây là đường lấy lại tài khoản bị chiếm, mà kẻ biết mật khẩu tạo được PAT. Đổi mật khẩu khi đang đăng nhập (có xác thực lại) giữ PAT. `logout-all` không thu hồi PAT. Tài khoản không có mật khẩu (chỉ OAuth) không nhận link đặt lại: đặt lại sẽ thêm phương thức đăng nhập mà không xác thực lại.
+- Đặt lại mật khẩu (qua link email) trong **một transaction**: đổi hash, xóa mọi session, **thu hồi mọi PAT** (`revoked_at`), **gỡ mọi provider đã gắn** (kẻ biết mật khẩu gắn được provider của họ), đặt `email_verified_at` nếu chưa có (dùng được link nghĩa là sở hữu email); không tự đăng nhập. Đây là đường lấy lại tài khoản bị chiếm, mà kẻ biết mật khẩu tạo được PAT. Đổi mật khẩu khi đang đăng nhập (có xác thực lại) giữ PAT. `logout-all` không thu hồi PAT. Tài khoản không có mật khẩu (chỉ OAuth) không nhận link đặt lại: đặt lại sẽ thêm phương thức đăng nhập mà không xác thực lại.
 - Nhật ký bảo mật: đăng nhập, đăng xuất, tạo/thu hồi PAT, đổi mật khẩu (chưa làm ở lõi tài khoản, làm sau).
 - Secret lưu ở server (refresh token Google Drive; API key BYOK nếu [[FRD-ai-chat]] chọn lưu ở server) mã hóa khi lưu (envelope encryption, khóa chính ngoài DB).
 - Chủ sở hữu dữ liệu là **workspace**: một user thuộc nhiều workspace, một workspace có nhiều user (bảng thành viên với role `owner`/`member`); mỗi tài khoản mới tự có một workspace cá nhân. Workspace cá nhân đánh dấu bằng cột `workspaces.personal_for_user_id` (FK tới `users`, unique, cascade): không xóa được, không thêm member (API trả `409 personal_workspace`, kiểm tra sau bước owner nên người ngoài vẫn nhận `404`), để tài khoản không bao giờ còn 0 workspace. Mọi bảng của người dùng mang `workspace_id` và lọc qua một scope chung ([[ADR-001-tech-stack]] mục 6).
@@ -53,6 +53,10 @@
 - Luồng Authorization Code + PKCE, do Go xử lý: `GET /auth/:provider/start` → provider → `GET /auth/:provider/callback` → tạo session → redirect về app (chỉ tới domain trong danh sách cho phép).
 - `state` + PKCE verifier lưu trong cookie tạm 10 phút; client secret chỉ ở Go.
 - Google, GitLab: OIDC, xác minh ID token, khóa định danh `sub`. GitHub: `GET /user` + `GET /user/emails` (email chính, đã xác minh), khóa định danh `id` dạng số (không dùng username).
+- ID token lấy thẳng từ token endpoint qua TLS nên kiểm tra claim (`iss`, `aud`, `exp`, `nonce`), không kiểm tra chữ ký (OpenID Connect Core 3.1.3.7).
+- Cookie của luồng (`nodus_oauth`) có chữ ký HMAC, khóa sinh lúc khởi động và nằm trong bộ nhớ: khởi động lại chỉ làm hỏng luồng đang dở; chạy nhiều instance thì cần khóa chung.
+- Tài khoản không có mật khẩu xác thực lại bằng provider đã gắn: callback cấp cookie có chữ ký `nodus_reauth`, 10 phút, gắn với user và session.
+- Callback do trình duyệt mở nên lỗi chuyển về app kèm `?error=<code>`. Log request bỏ query string (có `code` và `state`).
 - Scope đăng nhập không gồm Drive; "Kết nối Google Drive" xin `drive.file` riêng ([[FRD-storage]]).
 
 ## Dữ liệu cũ

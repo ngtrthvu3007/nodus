@@ -14,14 +14,16 @@ import (
 
 // Routes answered without signing in. An unknown route (empty path) passes so it gets its 404.
 var publicRoutes = map[string]bool{
-	"":                      true,
-	"/health":               true,
-	"/swagger/*any":         true,
-	"/auth/register":        true,
-	"/auth/login":           true,
-	"/auth/verify-email":    true,
-	"/auth/password/forgot": true,
-	"/auth/password/reset":  true,
+	"":                         true,
+	"/health":                  true,
+	"/swagger/*any":            true,
+	"/auth/register":           true,
+	"/auth/login":              true,
+	"/auth/verify-email":       true,
+	"/auth/password/forgot":    true,
+	"/auth/password/reset":     true,
+	"/auth/:provider/start":    true,
+	"/auth/:provider/callback": true,
 }
 
 // Routes a signed-in user whose email is not verified may still call; every other one answers 403 email_not_verified.

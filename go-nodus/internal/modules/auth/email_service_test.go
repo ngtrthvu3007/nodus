@@ -172,7 +172,7 @@ func TestResetPassword(t *testing.T) {
 
 	tokenRequest := createTokenRequest{Name: "cli", Scope: ScopeDocsRead, Password: testPassword}
 
-	created, err := service.CreateToken(ctx, user.ID, tokenRequest)
+	created, err := service.CreateToken(ctx, sessionCaller{userID: user.ID}, tokenRequest)
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}

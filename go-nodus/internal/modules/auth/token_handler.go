@@ -25,14 +25,14 @@ func (handler *Handler) getTokenList(ginContext *gin.Context) {
 
 // @Summary	Create a personal access token; the token is shown in this response only
 // @Tags		auth
-// @Param		body		body		createTokenRequest	true	"Name, scope and the password again"
+// @Param		body		body		createTokenRequest	true	"Name, scope and the password again (without one: POST /auth/{provider}/reauth first)"
 // @Success	201			{object}	httpx.SuccessBody{data=createdTokenResponse}
 // @Failure	400,401,403,429	{object}	httpx.ErrorBody
 // @Router		/tokens [post]
 func (handler *Handler) issueToken(ginContext *gin.Context) {
 	token, err := handler.service.CreateToken(
 		ginContext.Request.Context(),
-		GetPrincipal(ginContext).UserID,
+		getSessionCaller(ginContext),
 		httpx.GetBody[createTokenRequest](ginContext),
 	)
 
