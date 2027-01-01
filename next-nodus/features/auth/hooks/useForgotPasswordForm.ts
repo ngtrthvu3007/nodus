@@ -1,35 +1,24 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import { useToast } from "@/shared/hooks";
-import { emailSchema } from "../lib/authSchemas";
+import { forgotPasswordSchema } from "../lib/authSchemas";
 import { useRequestPasswordReset } from "./useEmailLinks";
 
-// The API answers the same for every email, so `sentTo` only means the request went through.
 export const useForgotPasswordForm = () => {
   const toast = useToast();
   const request = useRequestPasswordReset();
-  const [email, setEmail] = useState("");
-  const [emailError, setEmailError] = useState<string>();
-  const [sentTo, setSentTo] = useState<string>();
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const { control, handleSubmit, formState } = useForm({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: "" },
+  });
 
-    const result = emailSchema.safeParse(email.trim());
-    if (!result.success) {
-      setEmailError(result.error.issues[0]?.message);
-      return;
-    }
+  const submit = handleSubmit((values) => request.mutate(values, { onError: toast.error }));
 
-    setEmailError(undefined);
-    request.mutate({ email: result.data }, { onSuccess: () => setSentTo(result.data), onError: toast.error });
-  };
+  // The API answers the same for every email, so `sentTo` only means the request went through.
+  const sentTo = request.isSuccess ? request.variables.email : undefined;
 
-  const onEmailChange = (value: string) => {
-    setEmail(value);
-    setEmailError(undefined);
-  };
-
-  return { email, emailError, sentTo, onEmailChange, submit, isSubmitting: request.isPending };
+  return { control, submit, isReady: formState.isReady, sentTo, isSubmitting: request.isPending };
 };

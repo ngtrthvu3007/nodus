@@ -12,15 +12,15 @@ export const register = (request: CredentialsRequest) => httpClient.post<User>(A
 
 export const login = (request: CredentialsRequest) => httpClient.post<User>(API_ROUTES.login, request);
 
-export const logout = () => httpClient.post<void>(API_ROUTES.logout);
+export const logout = () => httpClient.post(API_ROUTES.logout);
 
 export const getCurrentUser = (signal?: AbortSignal) => httpClient.get<User>(API_ROUTES.currentUser, { signal });
 
-export const verifyEmail = (request: VerifyEmailRequest) => httpClient.post<void>(API_ROUTES.verifyEmail, request);
+export const verifyEmail = (request: VerifyEmailRequest) => httpClient.post(API_ROUTES.verifyEmail, request);
 
-export const resendVerificationEmail = () => httpClient.post<void>(API_ROUTES.resendVerification);
+export const resendVerificationEmail = () => httpClient.post(API_ROUTES.resendVerification);
 
 export const requestPasswordReset = (request: ForgotPasswordRequest) =>
-  httpClient.post<void>(API_ROUTES.forgotPassword, request);
+  httpClient.post(API_ROUTES.forgotPassword, request);
 
-export const resetPassword = (request: ResetPasswordRequest) => httpClient.post<void>(API_ROUTES.resetPassword, request);
+export const resetPassword = (request: ResetPasswordRequest) => httpClient.post(API_ROUTES.resetPassword, request);

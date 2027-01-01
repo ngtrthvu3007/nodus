@@ -1,7 +1,8 @@
 "use client";
 
-import { Button, Input } from "antd";
+import { Button, Input, Typography } from "antd";
 import Link from "next/link";
+import { Controller } from "react-hook-form";
 import { FormField } from "@/shared/components";
 import { PAGE_ROUTES } from "@/shared/constants";
 import { AuthCard } from "./components";
@@ -9,43 +10,46 @@ import { useForgotPasswordForm } from "./hooks";
 
 const MESSAGE_CLASS = "text-center text-ui text-fg-muted";
 
+// The API does not say whether the email has an account.
+const SentMessage = ({ email }: { email: string }) => (
+  <Typography.Text className={MESSAGE_CLASS}>
+    If an account uses <Typography.Text strong>{email}</Typography.Text>, we sent it a link to choose a new password.
+    The link expires in 1 hour.
+  </Typography.Text>
+);
+
 export const ForgotPasswordView = () => {
   const form = useForgotPasswordForm();
 
   return (
-    <AuthCard title="Reset your password">
+    <AuthCard title={form.sentTo ? "Check your email" : "Forgot your password?"}>
       {form.sentTo ? (
-        // The API does not say whether the email has an account.
-        <p className={MESSAGE_CLASS}>
-          If an account uses <span className="font-semibold text-fg">{form.sentTo}</span>, we sent it a link to choose a
-          new password. The link expires in 1 hour.
-        </p>
+        <SentMessage email={form.sentTo} />
       ) : (
         <form noValidate onSubmit={form.submit} className="flex flex-col gap-4">
-          <p className={MESSAGE_CLASS}>Enter the email of your account. We will send you a link to choose a new password.</p>
+          <Typography.Text className={MESSAGE_CLASS}>
+            Enter the email of your account. We will send you a link to choose a new password.
+          </Typography.Text>
 
-          <FormField label="Email" error={form.emailError}>
-            {(control) => (
-              <Input
-                {...control}
-                type="email"
-                autoComplete="email"
-                autoFocus
-                value={form.email}
-                onChange={(event) => form.onEmailChange(event.target.value)}
-              />
+          <Controller
+            name="email"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <FormField label="Email" error={fieldState.error?.message}>
+                {(control) => <Input {...control} {...field} type="email" autoComplete="email" autoFocus />}
+              </FormField>
             )}
-          </FormField>
+          />
 
-          <Button type="primary" htmlType="submit" block loading={form.isSubmitting}>
+          <Button type="primary" htmlType="submit" block disabled={!form.isReady} loading={form.isSubmitting}>
             Send link
           </Button>
         </form>
       )}
 
-      <p className="text-center text-ui-sm text-fg-muted">
+      <Typography.Text className="text-center text-ui-sm text-fg-muted">
         Remembered it? <Link href={PAGE_ROUTES.login}>Sign in</Link>
-      </p>
+      </Typography.Text>
     </AuthCard>
   );
 };
