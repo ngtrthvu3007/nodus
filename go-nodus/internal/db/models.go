@@ -109,6 +109,21 @@ type Session struct {
 	User *User `gorm:"constraint:OnDelete:CASCADE"`
 }
 
+// UserIdentity is an account at an OAuth provider that signs in to User. ProviderUserID is the provider's stable id
+// (GitHub's numeric id, OIDC's sub). Email is the provider's when it was linked, for display; it may be empty.
+// A user has at most one account per provider.
+// The CHECK on provider is in extra_schema.sql.
+type UserIdentity struct {
+	ID             uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	UserID         uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_user_identities_user_provider,priority:1"`
+	Provider       string    `gorm:"not null;uniqueIndex:idx_user_identities_provider_user,priority:1;uniqueIndex:idx_user_identities_user_provider,priority:2"`
+	ProviderUserID string    `gorm:"not null;uniqueIndex:idx_user_identities_provider_user,priority:2"`
+	Email          string    `gorm:"not null"`
+	CreatedAt      time.Time `gorm:"not null;default:now()"`
+
+	User *User `gorm:"constraint:OnDelete:CASCADE"`
+}
+
 // EmailToken is a one-time link sent by email (verify the email, reset the password); only its SHA-256 is stored.
 // The migration adds the CHECK on kind by hand.
 type EmailToken struct {
