@@ -1,41 +1,31 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { useToast } from "@/shared/hooks";
 import type { WorkspaceSummary } from "@/shared/types";
-import { workspaceNameSchema } from "../lib/workspaceName";
+import { workspaceFormSchema } from "../lib/workspaceName";
 import { useRenameWorkspace } from "./useWorkspaceMutations";
 
 export const useRenameWorkspaceForm = (workspace: WorkspaceSummary) => {
   const toast = useToast();
   const renameWorkspace = useRenameWorkspace(workspace.id);
-  const [name, setName] = useState(workspace.name);
-  const [error, setError] = useState<string | null>(null);
 
-  const onNameChange = (value: string) => {
-    setName(value);
-    setError(null);
-  };
+  const { control, handleSubmit } = useForm({
+    resolver: zodResolver(workspaceFormSchema),
+    defaultValues: { name: workspace.name },
+  });
+  const name = useWatch({ control, name: "name" });
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-
-    const result = workspaceNameSchema.safeParse(name);
-    if (!result.success) {
-      setError(result.error.issues[0].message);
-      return;
-    }
-
-    renameWorkspace.mutate(
-      { name: result.data },
-      { onError: toast.error, onSuccess: (renamed) => toast.success(`Renamed to ${renamed.name}`) },
-    );
-  };
+  const submit = handleSubmit((values) =>
+    renameWorkspace.mutate(values, {
+      onError: toast.error,
+      onSuccess: (renamed) => toast.success(`Renamed to ${renamed.name}`),
+    }),
+  );
 
   return {
-    name,
-    error,
-    onNameChange,
+    control,
     submit,
     isUnchanged: name.trim() === workspace.name,
     isSubmitting: renameWorkspace.isPending,

@@ -1,6 +1,7 @@
 "use client";
 
 import { Input, Modal } from "antd";
+import { Controller } from "react-hook-form";
 import { FormField } from "@/shared/components";
 import { useCreateWorkspaceForm } from "../hooks";
 
@@ -18,21 +19,19 @@ export const CreateWorkspaceDialog = ({ open, onClose }: CreateWorkspaceDialogPr
       title="New workspace"
       okText="Create"
       confirmLoading={form.isSubmitting}
-      onOk={() => form.submit()}
+      onOk={form.submit}
       onCancel={form.close}
       destroyOnHidden>
       <form noValidate onSubmit={form.submit} className="pt-2">
-        <FormField label="Name" error={form.error}>
-          {(control) => (
-            <Input
-              {...control}
-              autoFocus
-              placeholder="Team docs"
-              value={form.name}
-              onChange={(event) => form.onNameChange(event.target.value)}
-            />
+        <Controller
+          name="name"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <FormField label="Name" error={fieldState.error?.message}>
+              {(control) => <Input {...control} {...field} autoFocus placeholder="Team docs" />}
+            </FormField>
           )}
-        </FormField>
+        />
       </form>
     </Modal>
   );
