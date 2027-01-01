@@ -2,6 +2,7 @@
 
 import { Button, Input } from "antd";
 import { useState } from "react";
+import { Controller } from "react-hook-form";
 import { FormField } from "@/shared/components";
 import type { WorkspaceSummary } from "@/shared/types";
 import { useRenameWorkspaceForm } from "../hooks";
@@ -21,11 +22,15 @@ export const WorkspaceSettings = ({ workspace }: { workspace: WorkspaceSummary }
         </h2>
         <form noValidate onSubmit={form.submit} className="flex items-start gap-2">
           {/* The heading above already names the field. */}
-          <FormField label="Workspace name" isLabelHidden error={form.error} className="flex-1">
-            {(control) => (
-              <Input {...control} value={form.name} onChange={(event) => form.onNameChange(event.target.value)} />
+          <Controller
+            name="name"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <FormField label="Workspace name" isLabelHidden error={fieldState.error?.message} className="flex-1">
+                {(control) => <Input {...control} {...field} />}
+              </FormField>
             )}
-          </FormField>
+          />
           <Button htmlType="submit" loading={form.isSubmitting} disabled={form.isUnchanged}>
             Save
           </Button>

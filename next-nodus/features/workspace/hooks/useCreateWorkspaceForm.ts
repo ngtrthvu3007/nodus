@@ -1,51 +1,38 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useForm } from "react-hook-form";
 import { PAGE_ROUTES } from "@/shared/constants";
 import { useToast } from "@/shared/hooks";
-import { workspaceNameSchema } from "../lib/workspaceName";
+import { workspaceFormSchema } from "../lib/workspaceName";
 import { useCreateWorkspace } from "./useWorkspaceMutations";
 
 export const useCreateWorkspaceForm = (onClose: () => void) => {
   const router = useRouter();
   const toast = useToast();
   const createWorkspace = useCreateWorkspace();
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+
+  const { control, handleSubmit, reset } = useForm({
+    resolver: zodResolver(workspaceFormSchema),
+    defaultValues: { name: "" },
+  });
 
   const close = () => {
-    setName("");
-    setError(null);
+    reset();
     onClose();
   };
 
-  const onNameChange = (value: string) => {
-    setName(value);
-    setError(null);
-  };
-
-  const submit = (event?: FormEvent) => {
-    event?.preventDefault();
-
-    const result = workspaceNameSchema.safeParse(name);
-    if (!result.success) {
-      setError(result.error.issues[0].message);
-      return;
-    }
-
-    createWorkspace.mutate(
-      { name: result.data },
-      {
-        onError: toast.error,
-        // GET /me is refreshed by now, so the new page finds its workspace.
-        onSuccess: (created) => {
-          close();
-          router.push(PAGE_ROUTES.workspace(created.id));
-        },
+  const submit = handleSubmit((values) =>
+    createWorkspace.mutate(values, {
+      onError: toast.error,
+      // GET /me is refreshed by now, so the new page finds its workspace.
+      onSuccess: (created) => {
+        close();
+        router.push(PAGE_ROUTES.workspace(created.id));
       },
-    );
-  };
+    }),
+  );
 
-  return { name, error, onNameChange, submit, close, isSubmitting: createWorkspace.isPending };
+  return { control, submit, close, isSubmitting: createWorkspace.isPending };
 };
