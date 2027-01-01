@@ -29,7 +29,6 @@ export const FormField = ({ label, isLabelHidden, error, hint, className = "", c
       layout="vertical"
       label={label}
       htmlFor={id}
-      // On the label column, so a hidden label leaves no gap.
       labelCol={isLabelHidden ? { className: "sr-only" } : undefined}
       validateStatus={error ? "error" : undefined}
       help={note && <span id={noteId}>{note}</span>}
