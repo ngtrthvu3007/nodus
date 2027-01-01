@@ -7,8 +7,8 @@ import { SearchPanel } from "@/features/search";
 import { TabBar } from "@/features/tabs";
 import { TreeView } from "@/features/tree";
 import { WorkspaceOnly, WorkspacePageGate, WorkspaceSwitcher } from "@/features/workspace";
+import { Providers } from "@/shared/providers";
 import { DEFAULT_THEME_MODE, THEME_COOKIE, isThemeMode, themeInitScript } from "@/shared/theme";
-import { Providers } from "./providers";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,14 +29,12 @@ export const metadata: Metadata = {
   description: "Write linked technical docs.",
 };
 
-// The cookie lets the server render antd in the user's mode.
 const ThemedProviders = async ({ children }: { children: ReactNode }) => {
   const stored = (await cookies()).get(THEME_COOKIE)?.value;
   return <Providers initialMode={isThemeMode(stored) ? stored : DEFAULT_THEME_MODE}>{children}</Providers>;
 };
 
 const RootLayout = ({ children }: LayoutProps<"/">) => (
-  // suppressHydrationWarning: themeInitScript sets data-theme before React hydrates
   <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
     <head>
       <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
