@@ -2,7 +2,12 @@
   "name": "nodus",
   "private": true,
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "db:migrate": "docker compose -f go-nodus/docker-compose.yml --profile tools run --rm atlas-migrate-runner migrate --env local apply",
+    "api:up": "docker compose -f go-nodus/docker-compose.yml --profile app up -d --build",
+    "api:logs": "docker compose -f go-nodus/docker-compose.yml logs -f api",
+    "api:down": "docker compose -f go-nodus/docker-compose.yml --profile app down",
+    "web:dev": "pnpm --dir next-nodus dev"
   },
   "packageManager": "pnpm@11.9.0",
   "devDependencies": {
